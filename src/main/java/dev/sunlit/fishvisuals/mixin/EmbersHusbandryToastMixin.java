@@ -1,5 +1,6 @@
 package dev.sunlit.fishvisuals.mixin;
 
+import dev.sunlit.bettersunlit.client.EmbersHusbandryVisual;
 import dev.sunlit.bettersunlit.client.HusbandryToasts;
 import net.minecraft.client.player.LocalPlayer;
 import net.tysontheember.emberstextapi.immersivemessages.api.ImmersiveMessage;
@@ -14,6 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EmbersHusbandryToastMixin {
     @Inject(method = "showToPlayer", at = @At("HEAD"), cancellable = true, remap = false)
     private static void sunlit$showHusbandryToast(LocalPlayer player, ImmersiveMessage message, CallbackInfo ci) {
-        if (HusbandryToasts.show(message.component(), message.renderColour())) ci.cancel();
+        if (HusbandryToasts.isHusbandry(message.component())) {
+            HusbandryToasts.show(new EmbersHusbandryVisual(message));
+            ci.cancel();
+        }
     }
 }
