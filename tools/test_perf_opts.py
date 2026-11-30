@@ -20,12 +20,13 @@ common_mixins = mixins_cfg.get('mixins', [])
 client_mixins = mixins_cfg.get('client', [])
 assert len(common_mixins) == 38 and "DewDropSprinklerMixin" not in common_mixins, common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 152 and {
+assert len(client_mixins) == 154 and {
     "ClientJadePondDataMixin",
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
     "PlatformRendererRegistryMixin",
+    "EmbersHusbandryToastMixin", "PainterHusbandryToastMixin",
 }.issubset(client_mixins), client_mixins
 
 with zipfile.ZipFile(CLIENT_JAR) as zf:

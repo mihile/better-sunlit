@@ -136,6 +136,8 @@
     "PlatformRendererRegistryMixin",
     "ModernUiBitmapOverrideMixin",
     "ModernUiDefaultPackFontsMixin",
+    "EmbersHusbandryToastMixin",
+    "PainterHusbandryToastMixin",
     "PerfModelBakeryPrewarmMixin",
     "PerfModelBakeEventHelperMixin",
     "PerfBakedModelOverrideRegistryAccessor",
