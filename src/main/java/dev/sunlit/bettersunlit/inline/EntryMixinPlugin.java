@@ -325,7 +325,11 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
         String shortName=mixin.substring(mixin.lastIndexOf('.')+1);
         return switch(shortName) {
             case "EmbersHusbandryToastMixin" ->
-                matchesLegacy(target,"1a0fa3836afb49662dcd6140b47b0f1a27084391f80087f2a586f30cc19a833d");
+                matchesLegacy(target,"1a0fa3836afb49662dcd6140b47b0f1a27084391f80087f2a586f30cc19a833d")
+                && matchesLegacy("net.tysontheember.emberstextapi.immersivemessages.api.ImmersiveMessage",
+                    "b4a7b47beecb4e175b22fb82af12e1981125139562a28cc8d78fe0034736a2e6");
+            case "EmbersHusbandryOpacityMixin" ->
+                matchesLegacy(target,"b4a7b47beecb4e175b22fb82af12e1981125139562a28cc8d78fe0034736a2e6");
             case "PainterHusbandryToastMixin" ->
                 matchesLegacy(target,"aa29498c8250135a2ceb639757e33649e9d798f6c3a201a11d2650b63fcea596");
             case "ModernUiBitmapOverrideMixin", "ModernUiDefaultPackFontsMixin" ->
