@@ -324,6 +324,10 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
     public boolean canApplyGate(String target,String mixin) {
         String shortName=mixin.substring(mixin.lastIndexOf('.')+1);
         return switch(shortName) {
+            case "EmbersHusbandryToastMixin" ->
+                matchesLegacy(target,"1a0fa3836afb49662dcd6140b47b0f1a27084391f80087f2a586f30cc19a833d");
+            case "PainterHusbandryToastMixin" ->
+                matchesLegacy(target,"aa29498c8250135a2ceb639757e33649e9d798f6c3a201a11d2650b63fcea596");
             case "ModernUiBitmapOverrideMixin", "ModernUiDefaultPackFontsMixin" ->
                 (target.equals("icyllis.modernui.mc.text.BitmapFont")
                     || target.equals("icyllis.modernui.mc.text.TextLayoutEngine"))
