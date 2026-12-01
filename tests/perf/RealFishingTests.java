@@ -78,6 +78,7 @@ public final class RealFishingTests {
                 pondPos, net.minecraft.core.Direction.NORTH, false, false);
         check(northBounds.maxX - northBounds.minX == 3.0D && northBounds.maxZ - northBounds.minZ == 4.0D,
                 "Pond bounds must match 3x4 basin");
+        checkPondSwimClock(northBounds);
 
         // Verify vanilla AbstractFish water physics + Fresh Animations headYaw/bodyYaw split & idle limbSpeed decay
         var rng = new java.util.Random(42L);
@@ -329,6 +330,47 @@ public final class RealFishingTests {
         check(promptMsg.contains("/bettersunlit update") && promptMsg.contains("disconnected"),
                 "Update prompt must show the command and warn about disconnection");
         System.out.println("PASS: RealFishing defaults, saved settings, custom fish models, unified /bettersunlit commands + server update, and protocol 3 catch packets");
+    }
+
+    private static void checkPondSwimClock(dev.sunlit.fishvisuals.client.FishPondVisuals.PondBounds bounds) {
+        var fish = new dev.sunlit.fishvisuals.client.FishPondVisuals.Swimmer();
+        fish.x = bounds.centerX;
+        fish.y = bounds.centerY;
+        fish.z = bounds.centerZ - 0.8D;
+        fish.targetX = fish.x;
+        fish.targetY = fish.y;
+        fish.targetZ = bounds.maxZ - 0.4D;
+        fish.animTicks = 119_990;
+        fish.swimSpeedMul = 1.05F;
+
+        var rng = new java.util.Random(77L);
+        boolean wrapped = false;
+        double minStep = Double.POSITIVE_INFINITY;
+        double maxStep = 0.0D;
+        for (int tick = 0; tick < 60; tick++) {
+            if (tick == 18) fish.pauseTicks = 80;
+            double oldPhase = fish.wagPhase(1.0F);
+            double oldAge = fish.swimAge(1.0F);
+            dev.sunlit.fishvisuals.client.FishPondVisuals.stepSwimmer(fish, bounds, 0.36D, 0.0D, 0.0D, rng);
+            wrapped |= fish.animTicks == 0;
+
+            // A frame at the next tick's start is the same pose as the last frame at the previous tick's end.
+            check(fish.wagPhase(0.0F) == oldPhase && fish.swimAge(0.0F) == oldAge,
+                    "A pond fish must keep its tail and fin phase at tick boundaries, including proxy wrap");
+            double phaseAdvance = fish.wagPhase(1.0F) - oldPhase;
+            minStep = Math.min(minStep, phaseAdvance);
+            maxStep = Math.max(maxStep, phaseAdvance);
+            check(phaseAdvance >= 0.14D * fish.swimSpeedMul - 1e-8D
+                            && phaseAdvance <= 0.38D * fish.swimSpeedMul + 1e-8D,
+                    "Acceleration and braking must not skip or reverse tail beats: " + phaseAdvance);
+            check(Math.abs(fish.wagPhase(0.5F) - (oldPhase + phaseAdvance * 0.5D)) < 1e-8D,
+                    "Pond tail phase must interpolate between client ticks");
+            check(Math.abs(fish.swimAge(0.5F) - (oldAge + fish.swimSpeedMul * 0.5D)) < 1e-8D,
+                    "Pond fins must keep their steady cadence during acceleration and proxy wrap");
+        }
+        check(wrapped && maxStep - minStep > 0.10D,
+                "Pond test must exercise proxy wrap and keep active swimming quicker than idle hovering");
+        System.out.println("PASS: custom pond tail and fin phases stay continuous during acceleration, braking and proxy wrap");
     }
 
     private static void check(boolean condition, String message) {
