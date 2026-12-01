@@ -324,6 +324,16 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
     public boolean canApplyGate(String target,String mixin) {
         String shortName=mixin.substring(mixin.lastIndexOf('.')+1);
         return switch(shortName) {
+            case "BarnWanderMixin" ->
+                matchesLegacy(target,"752d119cec93102b7f0353b18d91597f0fa1777a3818d2865c3f0cc7dd669eba");
+            case "ObeAmendmentsSignMixin" ->
+                matchesLegacy(target,"8ce5f555e6057d70e5873c43f9e5cc74eca9cc8a68c261b68ce7c5b27896646a")
+                && matchesLegacy("fr.madu59.obe.client.mixin.blockentity.renderers.sign.AbstractSignRendererMixin",
+                    "7603d1fae90c1c15959883d976e6afef817ecdd693cdc47a7dfe1356331342dd")
+                && matchesLegacy("net.mehvahdjukaar.amendments.mixins.SignRendererMixin",
+                    "1d4d08b89acad90f85131e8d257cd7e5889989f55df711bb9d622a09ce5c72bb")
+                && matchesLegacy("net.mehvahdjukaar.amendments.configs.ClientConfigs",
+                    "5c766b459e8c1f832bbcbb4f00959366fde9bb9a20fe61535b58a94ae2dcc977");
             case "EmbersHusbandryToastMixin" ->
                 matchesLegacy(target,"1a0fa3836afb49662dcd6140b47b0f1a27084391f80087f2a586f30cc19a833d")
                 && matchesLegacy("net.tysontheember.emberstextapi.immersivemessages.api.ImmersiveMessage",
