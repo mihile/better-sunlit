@@ -22,7 +22,7 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 > 3. 파일이 있는 것을 확인한 뒤, 사용 중인 런처(또는 서버)의 **JVM 인수(Flag)**에 아래 문구를 추가합니다.
 >
 > ```text
-> -javaagent:config/sunlit-boot.jar
+> -javaagent:config/sunlit-boot.jar -XX:MetaspaceSize=512m
 > ```
 
 > [!WARNING]
@@ -37,7 +37,7 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 1. 인스턴스 우클릭 → **편집(Edit)** → **설정(Settings)** → **Java** 탭 이동
 2. **Java 인수(JVM arguments)** 체크박스를 켜고 아래 문구 추가:
    ```text
-   -javaagent:config/sunlit-boot.jar
+   -javaagent:config/sunlit-boot.jar -XX:MetaspaceSize=512m
    ```
    *(예: 기존 인수가 있다면 공백으로 구분해 함께 입력 → `-javaagent:config/sunlit-boot.jar -XX:MetaspaceSize=512m`)*
 
@@ -45,14 +45,14 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 1. 모드팩 프로필 클릭 → 우측 상단 `⋮` → **프로필 옵션(Profile Options)**
 2. **추가 인수(Additional Arguments)** 항목에 아래 문구 추가:
    ```text
-   -javaagent:config/sunlit-boot.jar
+   -javaagent:config/sunlit-boot.jar -XX:MetaspaceSize=512m
    ```
 
 #### 전용 서버 (Dedicated Server)
 1. 서버를 1회 실행해 `config/sunlit-boot.jar` 생성 확인
 2. 서버 루트 폴더의 **`user_jvm_args.txt`** 파일을 열고 아래 한 줄을 추가 후 저장:
    ```text
-   -javaagent:config/sunlit-boot.jar
+   -javaagent:config/sunlit-boot.jar -XX:MetaspaceSize=512m
    ```
 
 </details>
