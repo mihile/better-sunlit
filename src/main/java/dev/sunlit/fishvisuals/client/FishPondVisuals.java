@@ -57,8 +57,8 @@ import java.util.Random;
 
 /**
  * Client-only swimming fish visuals rendered inside the 3x4 water basin behind society:fish_pond blocks.
- * Never spawns world entities; reuses one proxy entity per species and renders in AFTER_ENTITIES
- * so water surface shading and refraction naturally draw over the submerged fish.
+ * Each native-model swimmer keeps its own render proxy without spawning a world entity. Fish render
+ * in AFTER_ENTITIES so the water surface draws over them.
  */
 @Mod.EventBusSubscriber(modid = SunlitFishVisuals.ID, value = Dist.CLIENT)
 public final class FishPondVisuals {
@@ -72,6 +72,7 @@ public final class FishPondVisuals {
     public static final float MIN_ADAPTIVE_SCALE = 0.30F;
     public static final float MAX_ADAPTIVE_SCALE = 1.20F;
     static final int MAX_ANIM_TICKS = 120_000;
+
 
     public record Settings(Mode mode, float adaptiveScale) {
         public static final Settings DEFAULT = new Settings(Mode.ADAPTIVE, DEFAULT_ADAPTIVE_SCALE);
@@ -135,6 +136,10 @@ public final class FishPondVisuals {
             case "off" -> Mode.OFF;
             default -> null;
         };
+    }
+
+    static double wagRate(double movement) {
+        return 0.14D + 0.24D * movement;
     }
 
     public static int advanceAnimTicks(int current) {
@@ -431,8 +436,8 @@ public final class FishPondVisuals {
                 try {
                     pose.m_85837_(rx - camPos.f_82479_, ry - camPos.f_82480_, rz - camPos.f_82481_);
                     if (isCustom) {
-                        float animAge = (s.animTicks + partialTick) * s.swimSpeedMul + s.animPhase;
-                        CustomFishModels.renderSwimming(pond.modelId, bodyYaw, headYawOffset, pitch, moveFactor, animAge, fishScale, pose, buffers, light);
+                        CustomFishModels.renderSwimming(pond.modelId, bodyYaw, headYawOffset, pitch,
+                                moveFactor, s.swimAge(partialTick), s.wagPhase(partialTick), fishScale, pose, buffers, light);
                     } else {
                         LivingEntity proxy = getOrCreateSwimmerProxy(level, pond.modelId, s);
                         if (proxy == null) continue;
@@ -654,8 +659,10 @@ public final class FishPondVisuals {
         private Swimmer spawnSwimmer(int index) {
             Swimmer s = new Swimmer();
             s.animTicks = rng.nextInt(160);
-            s.animPhase = rng.nextFloat() * 200.0F;
+            float animationOffset = rng.nextFloat() * 200.0F;
             s.swimSpeedMul = 0.85F + rng.nextFloat() * 0.25F;
+            s.swimAge = s.prevSwimAge = s.animTicks * (double) s.swimSpeedMul + animationOffset;
+            s.wagPhase = s.prevWagPhase = s.swimAge * wagRate(0.0D);
             s.individualScale = 0.93F + rng.nextFloat() * 0.14F;
             s.speed = 0.028D + rng.nextDouble() * 0.016D;
             s.turnAgility = 38.0F + rng.nextFloat() * 14.0F;
@@ -1035,6 +1042,14 @@ public final class FishPondVisuals {
         float actualSpeed = (float) Math.hypot(s.x - s.prevX, s.z - s.prevZ);
         float targetMove = Mth.m_14036_(actualSpeed * 26.0F, 0.0F, 1.0F);
         s.moveFactor += (targetMove - s.moveFactor) * 0.25F;
+
+        // Keep the custom model's clock independent of the native proxy's bounded tick counter.
+        s.prevSwimAge = s.swimAge;
+        s.swimAge += s.swimSpeedMul;
+        s.prevWagPhase = s.wagPhase;
+        // Changing speed only changes this tick's phase increment.
+        double averageMovement = (s.prevMoveFactor + s.moveFactor) * 0.5D;
+        s.wagPhase += wagRate(averageMovement) * s.swimSpeedMul;
     }
 
     public static final class Swimmer {
@@ -1048,8 +1063,9 @@ public final class FishPondVisuals {
         public float pitch, prevPitch;
         public float moveFactor, prevMoveFactor;
         public int animTicks;
-        public float animPhase;
         public float swimSpeedMul = 1.0F;
+        private double swimAge, prevSwimAge;
+        private double wagPhase, prevWagPhase;
         public float individualScale = 1.0F;
         public double speed = 0.034D;
         public float turnAgility = 42.0F;
@@ -1058,5 +1074,13 @@ public final class FishPondVisuals {
         public int pauseTicks;
         LivingEntity proxy;
         boolean proxyFailed;
+
+        public double swimAge(float partialTick) {
+            return Mth.m_14139_(partialTick, prevSwimAge, swimAge);
+        }
+
+        public double wagPhase(float partialTick) {
+            return Mth.m_14139_(partialTick, prevWagPhase, wagPhase);
+        }
     }
 }
