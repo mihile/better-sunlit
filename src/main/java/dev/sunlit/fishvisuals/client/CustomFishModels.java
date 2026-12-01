@@ -26,6 +26,7 @@ public final class CustomFishModels {
     private static final ResourceLocation GOLDFISH_ID = new ResourceLocation("aquaculture", "goldfish");
     private static final ResourceLocation NEPTUNA_ID = new ResourceLocation("society", "neptuna");
     private static final ResourceLocation LEECH_ID = new ResourceLocation("aquaculture", "leech");
+    private static final float CRUISE_ACTIVITY = 0.7F;
     // Single-sided face sets for 0-thickness cutout fins prevent coplanar Z-fighting under shaders + FishMeshBend.
     private static final Set<Direction> FIN_VERTICAL_FACE = Set.of(Direction.EAST);
     private static final Set<Direction> FIN_HORIZONTAL_FACE = Set.of(Direction.DOWN);
@@ -87,22 +88,29 @@ public final class CustomFishModels {
     /** Renders a custom fish/critter upright and smoothly swimming underwater (for fish ponds). */
     public static void renderSwimming(ResourceLocation id, float yaw, float pitch, float ageTicks,
                                       float scaleMul, PoseStack pose, MultiBufferSource buffers, int light) {
-        renderSwimming(id, yaw, 0.0F, pitch, 0.7F, ageTicks, scaleMul, pose, buffers, light);
+        renderSwimming(id, yaw, 0.0F, pitch, CRUISE_ACTIVITY, ageTicks, scaleMul, pose, buffers, light);
     }
 
-    /**
-     * Renders a custom fish/critter using Fresh-Animations-style articulated parts driven by
-     * headYawOffset (yHeadRot - yBodyRot) and moveFactor (0 = idle hovering, 1 = active swimming).
-     */
+    /** Renders at a fixed tail cadence for callers without a per-fish animation clock. */
     public static void renderSwimming(ResourceLocation id, float bodyYaw, float headYawOffset, float pitch,
                                       float moveFactor, float ageTicks, float scaleMul,
                                       PoseStack pose, MultiBufferSource buffers, int light) {
+        renderSwimming(id, bodyYaw, headYawOffset, pitch, moveFactor, ageTicks,
+                ageTicks * FishPondVisuals.wagRate(CRUISE_ACTIVITY), scaleMul, pose, buffers, light);
+    }
+
+    /**
+     * Renders a custom fish using its interpolated swim age, accumulated wag phase, and head turn.
+     * moveFactor ranges from 0 (hovering) to 1 (active swimming).
+     */
+    static void renderSwimming(ResourceLocation id, float bodyYaw, float headYawOffset, float pitch,
+                               float moveFactor, double ageTicks, double wagPhase, float scaleMul,
+                               PoseStack pose, MultiBufferSource buffers, int light) {
         Entry entry = ENTRIES.get(id);
         if (entry == null) return;
         float finalScale = entry.scale * scaleMul;
         float m = Math.max(0.0F, Math.min(1.0F, moveFactor));
         float headRad = (float) Math.toRadians(Math.max(-65.0F, Math.min(65.0F, headYawOffset)));
-        float wagPhase = ageTicks * (0.14F + m * 0.24F);
         float wag = (float) Math.sin(wagPhase);
         float bodySwayDeg = wag * (1.2F + m * 3.4F) + (float) Math.toDegrees(headRad) * 0.35F;
         pose.m_85836_();
@@ -160,11 +168,12 @@ public final class CustomFishModels {
             } else {
                 // Leech glides with a gentle serpentine underwater wave via FishMeshBend.
                 float amp = 0.55F + m * 0.55F;
+                double wavePhase = ageTicks * 0.28D;
                 FishFlopMotion swimWave = new FishFlopMotion(
-                        (float) Math.sin(ageTicks * 0.28F) * 0.14F * amp,
-                        (float) Math.sin(ageTicks * 0.28F - 0.9F) * 0.24F * amp,
-                        (float) Math.sin(ageTicks * 0.28F - 1.8F) * 0.34F * amp,
-                        (float) Math.sin(ageTicks * 0.28F - 2.6F) * 0.42F * amp
+                        (float) Math.sin(wavePhase) * 0.14F * amp,
+                        (float) Math.sin(wavePhase - 0.9D) * 0.24F * amp,
+                        (float) Math.sin(wavePhase - 1.8D) * 0.34F * amp,
+                        (float) Math.sin(wavePhase - 2.6D) * 0.42F * amp
                 );
                 FishMeshBend bend = new FishMeshBend(buffers, pose.m_85850_().m_252922_(), bodyYaw);
                 VertexConsumer consumer = bend.m_6299_(RenderType.m_110458_(entry.texture));
