@@ -330,6 +330,8 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
         return switch(shortName) {
             case "BarnWanderMixin" ->
                 matchesLegacy(target,"752d119cec93102b7f0353b18d91597f0fa1777a3818d2865c3f0cc7dd669eba");
+            case "SplendidSlimeMoodMixin" ->
+                matchesLegacy(target,"2e1e4f62fda6f1d164e2c9c55c89441c537968416f224cd3ff4fe8e6dee66a09");
             case "ObeAmendmentsSignMixin" ->
                 matchesLegacy(target,"8ce5f555e6057d70e5873c43f9e5cc74eca9cc8a68c261b68ce7c5b27896646a")
                 && matchesLegacy("fr.madu59.obe.client.mixin.blockentity.renderers.sign.AbstractSignRendererMixin",

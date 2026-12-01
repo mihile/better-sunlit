@@ -141,6 +141,7 @@
     "EmbersHusbandryOpacityMixin",
     "PainterHusbandryToastMixin",
     "ObeAmendmentsSignMixin",
+    "SplendidSlimeMoodMixin",
     "PerfModelBakeryPrewarmMixin",
     "PerfModelBakeEventHelperMixin",
     "PerfBakedModelOverrideRegistryAccessor",

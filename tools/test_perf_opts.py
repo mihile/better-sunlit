@@ -20,12 +20,12 @@ common_mixins = mixins_cfg.get('mixins', [])
 client_mixins = mixins_cfg.get('client', [])
 assert len(common_mixins) == 39 and "DewDropSprinklerMixin" not in common_mixins and "BarnWanderMixin" in common_mixins, common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 156 and {
+assert len(client_mixins) == 157 and {
     "ClientJadePondDataMixin",
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
-    "PlatformRendererRegistryMixin", "ObeAmendmentsSignMixin",
+    "PlatformRendererRegistryMixin", "ObeAmendmentsSignMixin", "SplendidSlimeMoodMixin",
     "EmbersHusbandryToastMixin", "EmbersHusbandryOpacityMixin", "PainterHusbandryToastMixin",
 }.issubset(client_mixins), client_mixins
 
@@ -112,6 +112,9 @@ subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                cwd=str(INSTANCE), check=True)
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp, 'dev.sunlit.fishvisuals.RealFishingTests'],
                cwd=str(INSTANCE), check=True)
+
+subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
+                'dev.sunlit.bettersunlit.client.SlimeMoodVisualTests'], cwd=str(INSTANCE), check=True)
 
 # Run native-image equivalence in a separate JVM. The fixture inserts the same
 # accessor the mixin supplies and merges the actual installed Iris blend into
