@@ -5,6 +5,7 @@
   "plugin": "dev.sunlit.bettersunlit.inline.EntryMixinPlugin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "BarnWanderMixin",
     "EntityDataOrderMixin",
     "PerfButterflyVariantMixin",
     "PerfButterflyEntityMixin",
@@ -139,6 +140,7 @@
     "EmbersHusbandryToastMixin",
     "EmbersHusbandryOpacityMixin",
     "PainterHusbandryToastMixin",
+    "ObeAmendmentsSignMixin",
     "PerfModelBakeryPrewarmMixin",
     "PerfModelBakeEventHelperMixin",
     "PerfBakedModelOverrideRegistryAccessor",

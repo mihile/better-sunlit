@@ -67,6 +67,10 @@ public final class AnimalStatusSync {
                 TagKey.m_203882_(ENTITY_TYPE_REGISTRY, new ResourceLocation("society", "milkable_animal"));
     }
 
+    static boolean isHusbandryAnimal(EntityType<?> type) {
+        return type.m_204039_(EntityTags.HUSBANDRY);
+    }
+
     public static final int FLAG_MILKABLE = 1 << 0;
     public static final int FLAG_HUSBANDRY = 1 << 1;
     public static final int FLAG_WARPED = 1 << 2;
@@ -130,7 +134,7 @@ public final class AnimalStatusSync {
         if (!(target instanceof LivingEntity living)) return;
         EntityType<?> type = living.m_6095_();
         ResourceLocation typeId = ForgeRegistries.ENTITY_TYPES.getKey(type);
-        if (type.m_204039_(EntityTags.HUSBANDRY) || type.m_204039_(EntityTags.MILKABLE) || MAMMUTILATION_ID.equals(typeId)) {
+        if (isHusbandryAnimal(type) || type.m_204039_(EntityTags.MILKABLE) || MAMMUTILATION_ID.equals(typeId)) {
             boolean bottlingIchor = MAMMUTILATION_ID.equals(typeId)
                     && GLASS_BOTTLE_ID.equals(ForgeRegistries.ITEMS.getKey(event.getItemStack().m_41720_()));
             int ticks = bottlingIchor ? ICHOR_COOLDOWN_TICKS + 1 : 6;
@@ -194,7 +198,7 @@ public final class AnimalStatusSync {
         List<LivingEntity> animals = level.m_6443_(LivingEntity.class, box, e -> {
             if (!e.m_6084_()) return false;
             EntityType<?> t = e.m_6095_();
-            return t.m_204039_(EntityTags.HUSBANDRY)
+            return isHusbandryAnimal(t)
                     || t.m_204039_(EntityTags.MILKABLE)
                     || MAMMUTILATION_ID.equals(ForgeRegistries.ENTITY_TYPES.getKey(t));
         });
@@ -284,7 +288,7 @@ public final class AnimalStatusSync {
         return captureFromTags(
                 animal.m_19879_(),
                 type.m_204039_(EntityTags.MILKABLE),
-                type.m_204039_(EntityTags.HUSBANDRY),
+                isHusbandryAnimal(type),
                 typeId,
                 isBaby,
                 readKubePersistentData(animal),
