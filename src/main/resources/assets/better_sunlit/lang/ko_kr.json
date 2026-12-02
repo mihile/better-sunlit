@@ -1,6 +1,4 @@
 {
-  "better_sunlit.husbandry.mood.current": "현재 환경으로 계산한 기분 %s",
-  "better_sunlit.husbandry.mood.production": "오늘 생산에 적용 중인 기분 %s",
   "better_sunlit.slime_inspector.weeping": "눈물을 흘릴 공간이 없어 울보 슬라임의 행복도가 떨어집니다.",
   "better_sunlit.slime_inspector.photosynthesizing": "광합성 슬라임이 하늘을 볼 수 없습니다. 이 자리에서 먹이면 행복도가 떨어집니다.",
   "better_sunlit.slime_inspector.starving": "굶주린 슬라임의 행복도가 떨어집니다.",

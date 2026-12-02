@@ -1,6 +1,4 @@
 {
-  "better_sunlit.husbandry.mood.current": "Mood under current conditions: %s",
-  "better_sunlit.husbandry.mood.production": "Mood used for today's production: %s",
   "better_sunlit.slime_inspector.weeping": "This Weeping Slime loses happiness because there is no room for its tears.",
   "better_sunlit.slime_inspector.photosynthesizing": "This Photosynthesizing Slime cannot see the sky. Feeding it here lowers its happiness.",
   "better_sunlit.slime_inspector.starving": "This slime is starving and losing happiness.",
