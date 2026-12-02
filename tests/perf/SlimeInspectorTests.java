@@ -47,13 +47,13 @@ public final class SlimeInspectorTests {
         }), "Ultra-warm dimensions must not warn");
 
         Component red = Component.m_237115_("info.splendid_slimes.slime_inspector.not_happy");
+        Component green = Component.m_237115_("info.splendid_slimes.slime_inspector.all_good");
         check(SlimeInspectorFeedback.environmentSummary(red, false, true) == red,
-                "Keep the native red summary for other failures");
-        check(key(SlimeInspectorFeedback.environmentSummary(red, true, true)).equals(key(red)),
-                "A warning must override the green summary, including native crowding");
-        check(key(SlimeInspectorFeedback.environmentSummary(red, true, false))
-                        .equals("better_sunlit.slime_inspector.environment_ok"),
-                "A clear inspection must report living conditions");
+                "Keep the original red summary for native failures");
+        check(key(SlimeInspectorFeedback.environmentSummary(green, true, true)).equals(key(red)),
+                "A newly found problem uses the original red message");
+        check(SlimeInspectorFeedback.environmentSummary(green, true, false) == green,
+                "Keep the original green message and style for healthy slimes");
         System.out.println("SlimeInspectorTests: passed");
     }
 

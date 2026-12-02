@@ -1,9 +1,8 @@
 {
-  "better_sunlit.slime_inspector.weeping": "눈물을 흘릴 공간이 없어 울보 슬라임의 행복도가 떨어집니다.",
-  "better_sunlit.slime_inspector.photosynthesizing": "광합성 슬라임이 하늘을 볼 수 없습니다. 이 자리에서 먹이면 행복도가 떨어집니다.",
-  "better_sunlit.slime_inspector.starving": "굶주린 슬라임의 행복도가 떨어집니다.",
-  "better_sunlit.slime_inspector.environment_ok": "현재 검사한 생활 환경에는 문제가 없습니다.",
-  "better_sunlit.slime_inspector.picky": "이 라르고는 같은 품종의 먹이를 연달아 먹으면 행복도가 떨어집니다.",
+  "better_sunlit.slime_inspector.weeping": "울보 슬라임이 눈물을 흘릴 자리를 찾지 못하고 있습니다...",
+  "better_sunlit.slime_inspector.photosynthesizing": "이 광합성 슬라임은 탁 트인 하늘 아래에서 먹이를 먹고 싶어 합니다!",
+  "better_sunlit.slime_inspector.starving": "이 슬라임은 배가 몹시 고픈가 봅니다...",
+  "better_sunlit.slime_inspector.picky": "이 라르고는 같은 품종의 먹이를 연달아 먹기 싫어합니다!",
   "block.botania.kekimurus.reference": "이 꽃은 거짓말입니다",
   "painting.cluttered.van_gogh_flamenettle.title": "화분 속 불꽃 쐐기풀",
   "dialog.button.OK": "확인",
