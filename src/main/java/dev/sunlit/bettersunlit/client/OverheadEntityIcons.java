@@ -19,24 +19,13 @@ final class OverheadEntityIcons {
     private OverheadEntityIcons() {}
 
     static void position(PoseStack pose, Camera camera, Entity entity, float partialTick, double top) {
-        var view = camera.m_90583_();
+        var camPos = camera.m_90583_();
         double x = entity.f_19854_ + (entity.m_20185_() - entity.f_19854_) * partialTick;
         double y = entity.f_19855_ + (entity.m_20186_() - entity.f_19855_) * partialTick;
         double z = entity.f_19856_ + (entity.m_20189_() - entity.f_19856_) * partialTick;
-        var up = camera.m_253028_();
-        // A top corner projects higher than the center when the camera looks down at a wide mob.
-        double projectedDepth = projectedHalfWidth(entity.m_20205_(), up.x(), up.z());
-        double clearance = entity.m_8077_() ? 0.68D : 0.42D;
-        // Start at the model's center and raise the icon in the camera plane. A world-Y
-        // lift alone changes depth under a tilted camera and makes off-center icons drift sideways.
-        double centerHeight = top * 0.5D;
-        pose.m_85837_(x - view.f_82479_, y + centerHeight - view.f_82480_, z - view.f_82481_);
+        double headOffset = top + (entity.m_8077_() ? 0.68D : 0.42D);
+        pose.m_85837_(x - camPos.f_82479_, y + headOffset - camPos.f_82480_, z - camPos.f_82481_);
         pose.m_252781_(camera.m_253121_());
-        pose.m_85837_(0.0D, centerHeight * up.y() + clearance + projectedDepth, 0.0D);
-    }
-
-    static double projectedHalfWidth(float width, float upX, float upZ) {
-        return width * 0.5D * (Math.abs(upX) + Math.abs(upZ));
     }
 
     static RenderType moodRenderType() {
