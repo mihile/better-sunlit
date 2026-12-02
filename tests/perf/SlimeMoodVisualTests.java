@@ -53,6 +53,18 @@ public final class SlimeMoodVisualTests {
                 && SlimeMoodVisuals.pulseOpacity(16.0F) == 1.0F
                 && SlimeMoodVisuals.pulseOpacity(20.0F) == 0.5F
                 && SlimeMoodVisuals.pulseOpacity(24.0F) == 0.0F, "Pulse fade envelope");
+
+        check(SlimeMoodVisuals.STATUS_RANGE == 16.0D, "Status range must match 16-block harvest/pulse range");
+        var renderSeeded = new MoodState();
+        sample(renderSeeded, 200, 10);
+        check(renderSeeded.currentMood() == Mood.SAD && renderSeeded.pulseDirection(10) == 0,
+                "Render-seeded state must show current mood without emitting a fake pulse");
+        renderSeeded.syncMood(Mood.HAPPY);
+        check(renderSeeded.currentMood() == Mood.HAPPY && renderSeeded.pulseDirection(10) == 0,
+                "Render-time mood refresh must update displayed icon without disturbing pulse state");
+        sample(renderSeeded, 700, 20);
+        check(renderSeeded.pulseDirection(20) == 1,
+                "Tick-driven pulse detection must still trigger after render-time mood sync");
         System.out.println("SlimeMoodVisualTests: passed");
     }
 
