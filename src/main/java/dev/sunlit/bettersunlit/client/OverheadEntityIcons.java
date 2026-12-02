@@ -29,7 +29,8 @@ final class OverheadEntityIcons {
     }
 
     static RenderType moodRenderType() {
-        return RenderType.m_110473_(MOODS);
+        // slime_mood.png is 1-bit cutout (alpha 0/255), so opaque cutout stays visible behind glass/water shaders.
+        return RenderType.m_110443_(MOODS, false);
     }
 
     static void drawMood(VertexConsumer vertices, PoseStack.Pose pose, int frame) {
