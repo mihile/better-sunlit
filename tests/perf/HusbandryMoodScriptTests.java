@@ -120,7 +120,7 @@ public final class HusbandryMoodScriptTests {
         Object entities = cx.evaluateString(scope, """
                 check(originalScannerRegistrations === 1 && !!received, 'Register both actions');
                 function mob(id, x, isAnimal) {
-                  return { getId: function() { return id; }, getUUID: function() { return 'uuid-' + id; },
+                  return { getId: function() { return id; }, getUuid: function() { return 'uuid-' + id; },
                     x: x, y: 0, z: 0, type: 'minecraft:cow', isAnimal: isAnimal,
                     isAlive: function() { return true; }, getPos: function() { return {}; },
                     persistentData: data };
@@ -136,7 +136,7 @@ public final class HusbandryMoodScriptTests {
                 global.getDay = function() { return 24; };
                 global.checkEntityTag = function(entity, tag) { return tag === 'society:husbandry_animal' && entity.isAnimal; };
                 var viewer = {
-                  getUUID: function() { return 'viewer'; }, isFake: function() { return false; },
+                  getUuid: function() { return 'viewer'; }, isFake: function() { return false; },
                   isSpectator: function() { return false; }, age: 40, mainHandItem: {id: 'minecraft:air'},
                   offHandItem: {id: 'minecraft:air'}, level: level, x: 0, y: 0, z: 0,
                   boundingBox: {inflate: function() { return {}; }},
