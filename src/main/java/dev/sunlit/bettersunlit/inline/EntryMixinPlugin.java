@@ -326,6 +326,14 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
         return switch(shortName) {
             case "BarnWanderMixin" ->
                 matchesLegacy(target,"752d119cec93102b7f0353b18d91597f0fa1777a3818d2865c3f0cc7dd669eba");
+            case "HusbandryMoodScriptMixin" ->
+                matchesLegacy(target,"80c50a75738e90c19ddc589a31b9f7ab3bb74dde16f9ce9ac0e254e2d56bd9b0");
+            case "SplendidSlimeInspectorMixin" ->
+                matchesLegacy(target,"9b47d65c0e4c48f458f6d6194194d8753f568c59b4383d03d5a65ce9b0311ce1")
+                && matchesLegacy("io.github.chakyl.splendidslimes.util.SlimeUtils",
+                    "1d49be97760779daeb40ac5c820ab5cb1c8798e2aa768360cdb2db7f4418548d")
+                && matchesLegacy("io.github.chakyl.splendidslimes.util.SlimeComfortUtils",
+                    "b73b49263e19863ce73438db0340da27027f19fee320e5a30ac2a5a2592ce2c8");
             case "SplendidSlimeMoodMixin" ->
                 matchesLegacy(target,"2e1e4f62fda6f1d164e2c9c55c89441c537968416f224cd3ff4fe8e6dee66a09");
             case "ObeAmendmentsSignMixin" ->
