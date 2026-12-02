@@ -68,6 +68,14 @@ if side=='client':
   if mixinExtras is not None:break
  if mixinExtras is None:raise RuntimeError('Installed client pack must supply MixinExtras WrapMethod API')
  classpath.append(mixinExtras)
+ # Create's hose block entity implements an interface supplied by bundled Ponder.
+ for createJar in (INSTANCE/'minecraft/mods').glob('create-*.jar'):
+  with zipfile.ZipFile(createJar) as archive:
+   for name in archive.namelist():
+    if name.startswith('META-INF/jarjar/Ponder-') and name.endswith('.jar'):
+     ponder=BUILD/'compile-deps'/Path(name).name
+     ponder.write_bytes(archive.read(name))
+     classpath.append(ponder)
 
 
 sourceRoot=ROOT/'src/main/java'
