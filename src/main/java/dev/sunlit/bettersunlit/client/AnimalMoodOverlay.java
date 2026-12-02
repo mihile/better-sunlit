@@ -1,19 +1,19 @@
 package dev.sunlit.bettersunlit.client;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import dev.latvian.mods.kubejs.bindings.TextWrapper;
+import dev.latvian.mods.kubejs.client.painter.Painter;
 import dev.latvian.mods.kubejs.net.SendDataFromClientMessage;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.Mood;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,10 +30,10 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = SunlitFishVisuals.ID, value = Dist.CLIENT)
@@ -45,9 +45,8 @@ public final class AnimalMoodOverlay {
     private static final int REPLY_MAX_AGE = 60;
     private static final int MAX_ANIMALS = 48;
     private static final double RANGE_SQUARED = 144.0D;
-    private static final int PANEL_BORDER = 0xEAD0A66E;
-    private static final int PANEL_BACKGROUND = 0xE8191B22;
-    private static final int PANEL_FOREGROUND = 0xFFEDE6DA;
+    private static final List<String> INSPECTION_LINES = List.of(
+            "animalNameShadow", "affectionShadow", "animalNameIcons", "animalName", "affection");
 
     private static ClientLevel currentLevel;
     private static Player currentPlayer;
@@ -134,19 +133,22 @@ public final class AnimalMoodOverlay {
             }
         }
 
-        var details = response.m_128437_("detail", Tag.f_178201_);
-        List<Component> lines = new ArrayList<>();
-        for (int i = 0; i < Math.min(12, details.size()); i++) {
-            String json = details.m_128778_(i);
-            if (json.length() > 4096) continue;
-            try {
-                Component component = Component.Serializer.m_130701_(json);
-                if (component != null) lines.add(component);
-            } catch (com.google.gson.JsonParseException ignored) {
-                // Leave the live score available if a report line is invalid.
-            }
+        CompoundTag inspection = response.m_128469_("inspection");
+        var lines = INSPECTION_LINES.stream().map(inspection::m_128469_)
+                .filter(line -> line.m_128425_("text", Tag.f_178201_))
+                .map(AnimalMoodOverlay::decodeLine).flatMap(Optional::stream).toList();
+        return new Snapshot(Map.copyOf(moods), response.m_128451_("focus"), lines, tick);
+    }
+
+    private static Optional<InspectionLine> decodeLine(CompoundTag line) {
+        String text = line.m_128461_("text");
+        String color = line.m_128461_("color");
+        if (text.isEmpty() || text.length() > 4096 || !color.matches("#[0-9a-fA-F]{6}")) {
+            return Optional.empty();
         }
-        return new Snapshot(Map.copyOf(moods), response.m_128451_("focus"), List.copyOf(lines), tick);
+        Component component = TextWrapper.of(line.m_128423_("text"));
+        return Optional.of(new InspectionLine(component, line.m_128451_("x"), line.m_128451_("y"),
+                0xFF000000 | Integer.parseInt(color.substring(1), 16)));
     }
 
     @SubscribeEvent
@@ -190,42 +192,20 @@ public final class AnimalMoodOverlay {
         Snapshot report = activeReport(mc);
         if (report == null) return;
         Entity target = focusedAnimal(mc);
-        if (target == null) return;
+        if (target == null || target.m_19879_() != report.focus() || report.inspection().isEmpty()) return;
         Sample sample = report.animals().get(target.m_19879_());
         if (sample == null || !visibleSample(target, sample)) return;
 
-        var title = Component.m_237113_("").m_7220_(moodFor(sample.mood()).icon)
-                .m_7220_(Component.m_237113_(" ")).m_7220_(target.m_5446_());
-        List<Component> details = report.focus() == target.m_19879_() && !report.detail().isEmpty()
-                ? report.detail() : List.of(Component.m_237110_("better_sunlit.husbandry.mood.current", scoreText(sample.mood())));
-        drawPanel(event.getGuiGraphics(), mc.f_91062_, title, details);
-    }
-
-    private static void drawPanel(GuiGraphics gui, Font font, Component title, List<Component> details) {
-        int width = gui.m_280182_();
-        int height = gui.m_280206_();
-        int contentWidth = Math.min(208, Math.max(118, width / 2 - 28));
-        List<FormattedCharSequence> titleLines = font.m_92923_(title, contentWidth);
-        List<FormattedCharSequence> bodyLines = new ArrayList<>();
-        for (Component line : details) bodyLines.addAll(font.m_92923_(line, contentWidth));
-        int titleHeight = titleLines.size() * 12;
-        int panelHeight = 15 + titleHeight + bodyLines.size() * 11;
-        int panelWidth = contentWidth + 14;
-        int x = Math.min(width - panelWidth - 6, width / 2 + 14);
-        int y = Math.max(6, Math.min(height / 2 - 16, height - panelHeight - 26));
-
-        gui.m_280509_(x, y, x + panelWidth, y + panelHeight, PANEL_BACKGROUND);
-        gui.m_280509_(x, y, x + 2, y + panelHeight, PANEL_BORDER);
-        int lineY = y + 6;
-        for (FormattedCharSequence line : titleLines) {
-            gui.m_280649_(font, line, x + 8, lineY, 0xFFF7D9AA, false);
-            lineY += 12;
-        }
-        gui.m_280509_(x + 8, lineY, x + panelWidth - 6, lineY + 1, 0x4DD0A66E);
-        lineY += 4;
-        for (FormattedCharSequence line : bodyLines) {
-            gui.m_280649_(font, line, x + 8, lineY, PANEL_FOREGROUND, false);
-            lineY += 11;
+        // Give Society's timed right-click HUD priority if it is still on-screen.
+        if (Painter.INSTANCE.getObject("affection") != null) return;
+        var gui = event.getGuiGraphics();
+        Font font = mc.f_91062_;
+        for (InspectionLine line : report.inspection()) {
+            var text = line.text().m_7532_();
+            float width = font.m_92865_().m_92336_(text);
+            int x = (int) ((gui.m_280182_() - width) / 2.0F + line.x());
+            int y = gui.m_280206_() - 10 + line.y(); // Society's bottom-aligned one-line Painter text.
+            gui.m_280649_(font, text, x, y, line.color(), false);
         }
     }
 
@@ -261,10 +241,7 @@ public final class AnimalMoodOverlay {
         return Mood.HAPPY;
     }
 
-    private static String scoreText(double score) {
-        return score == (int) score ? Integer.toString((int) score) : Double.toString(score);
-    }
-
     record Sample(UUID uuid, double mood) {}
-    record Snapshot(Map<Integer, Sample> animals, int focus, List<Component> detail, int receivedAt) {}
+    record InspectionLine(Component text, int x, int y, int color) {}
+    record Snapshot(Map<Integer, Sample> animals, int focus, List<InspectionLine> inspection, int receivedAt) {}
 }
