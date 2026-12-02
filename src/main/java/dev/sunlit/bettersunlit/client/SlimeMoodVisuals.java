@@ -3,19 +3,14 @@ package dev.sunlit.bettersunlit.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -34,7 +29,6 @@ public final class SlimeMoodVisuals {
     private static final int INITIAL_SYNC_TICKS = 5;
     private static final int PULSE_TICKS = 24;
     private static final int FULL_BRIGHT = 0x00F000F0;
-    private static final ResourceLocation MOOD_FONT = new ResourceLocation("better_sunlit", "slime_mood");
     private static final int POSITIVE_COLOR = 0x94EFB0;
     private static final int NEGATIVE_COLOR = 0xFFA28D;
     private static final Component PLUS = Component.m_237113_("+");
@@ -51,13 +45,10 @@ public final class SlimeMoodVisuals {
         SAD(2),
         FURIOUS(3);
 
-        final Component icon;
         final int textureFrame;
 
         Mood(int textureFrame) {
             this.textureFrame = textureFrame;
-            String glyph = String.valueOf((char) (0xE100 + textureFrame));
-            this.icon = Component.m_237113_(glyph).m_130948_(Style.f_131099_.m_131140_(ChatFormatting.WHITE).m_131150_(MOOD_FONT));
         }
 
         public static Mood fromHappiness(int happiness, int happyThreshold, int unhappyThreshold, int furiousThreshold) {
@@ -97,11 +88,13 @@ public final class SlimeMoodVisuals {
 
         boolean inspecting = isInspector(player.m_21205_()) || isInspector(player.m_21206_());
         var camera = event.getCamera();
-        Vec3 cam = camera.m_90583_();
         float partialTick = event.getPartialTick();
         var pose = event.getPoseStack();
         Font font = mc.f_91062_;
-        boolean drew = false;
+        var iconBuffers = mc.m_91269_().m_110104_();
+        var iconType = OverheadEntityIcons.moodRenderType();
+        boolean drewIcon = false;
+        boolean drewPulse = false;
         for (var entry : MOODS.entrySet()) {
             LivingEntity slime = entry.getKey();
             if (!slime.m_6084_() || slime.m_20145_()) continue;
@@ -114,48 +107,40 @@ public final class SlimeMoodVisuals {
             int direction = state.pulseDirection(slime.f_19797_);
             int alpha = direction == 0 ? 0 : Math.round(255.0F * pulseOpacity(age));
             if (!label && alpha < 4) continue;
-            if (buffers == null) buffers = MultiBufferSource.m_109898_(new BufferBuilder(2048));
-
-            double x = Mth.m_14139_(partialTick, slime.f_19854_, slime.m_20185_());
-            double y = Mth.m_14139_(partialTick, slime.f_19855_, slime.m_20186_());
-            double z = Mth.m_14139_(partialTick, slime.f_19856_, slime.m_20189_());
-            double head = slime.m_20206_() + (slime.m_8077_() ? 0.65D : 0.25D);
-
             pose.m_85836_();
             try {
-                pose.m_85837_(x - cam.f_82479_, y + head - cam.f_82480_, z - cam.f_82481_);
+                double top = SlimeModelTop.height(slime, mc, partialTick);
+                OverheadEntityIcons.position(pose, camera, slime, partialTick, top);
                 if (label) {
-                    drawText(font, pose, camera, state.mood.icon, 0.22F, 0.043F, 0xFFFFFFFF, false, buffers);
+                    OverheadEntityIcons.drawMood(iconBuffers.m_6299_(iconType), pose.m_85850_(), state.mood.textureFrame);
+                    drewIcon = true;
                 }
                 if (alpha >= 4) {
-                    float progress = age / PULSE_TICKS;
-                    float rise = 0.08F + progress * 0.45F;
-                    if (label) rise += 0.45F;
+                    if (buffers == null) buffers = MultiBufferSource.m_109898_(new BufferBuilder(2048));
+                    float rise = (label ? 0.38F : 0.04F) + age / PULSE_TICKS * 0.45F;
                     int color = direction > 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
-                    drawText(font, pose, camera, direction > 0 ? PLUS : MINUS, rise, 0.027F,
-                            (alpha << 24) | color, true, buffers);
+                    drawPulse(font, pose, direction > 0 ? PLUS : MINUS, rise, (alpha << 24) | color);
+                    drewPulse = true;
                 }
-                drew = true;
             } finally {
                 pose.m_85849_();
             }
         }
-        if (drew) buffers.m_109911_();
+        if (drewIcon) iconBuffers.m_109912_(iconType);
+        if (drewPulse) buffers.m_109911_();
     }
 
     private static boolean isInspector(ItemStack stack) {
         return !stack.m_41619_() && INSPECTOR.equals(ForgeRegistries.ITEMS.getKey(stack.m_41720_()));
     }
 
-    static void drawText(Font font, PoseStack pose, Camera camera, Component text, float rise, float scale,
-                         int color, boolean shadow, MultiBufferSource buffers) {
+    private static void drawPulse(Font font, PoseStack pose, Component text, float rise, int color) {
         pose.m_85836_();
         try {
             pose.m_85837_(0.0D, rise, 0.0D);
-            pose.m_252781_(camera.m_253121_());
-            pose.m_85841_(-scale, -scale, scale);
+            pose.m_85841_(-0.027F, -0.027F, 0.027F);
             float left = -font.m_92852_(text) / 2.0F;
-            font.m_272077_(text, left, 0.0F, color, shadow, pose.m_85850_().m_252922_(),
+            font.m_272077_(text, left, -4.0F, color, true, pose.m_85850_().m_252922_(),
                     buffers, Font.DisplayMode.NORMAL, 0, FULL_BRIGHT);
         } finally {
             pose.m_85849_();
