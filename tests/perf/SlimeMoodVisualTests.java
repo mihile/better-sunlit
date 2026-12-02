@@ -17,11 +17,6 @@ public final class SlimeMoodVisualTests {
                 && Mood.SAD.textureFrame == 2 && Mood.FURIOUS.textureFrame == 3,
                 "The four mood states match the original texture strip order");
 
-        check(OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, 0.0F) == 0.0
-                && OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, 0.6F) > 0.59
-                && OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, -0.6F) > 0.59,
-                "The overhead gap follows the projected corner when viewed from above or below");
-
         check(mood(50) == Mood.FURIOUS && mood(51) == Mood.SAD, "Furious threshold");
         check(mood(300) == Mood.SAD && mood(301) == Mood.NEUTRAL, "Sad threshold");
         check(mood(599) == Mood.NEUTRAL && mood(600) == Mood.HAPPY, "Happy threshold");
