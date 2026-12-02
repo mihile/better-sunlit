@@ -6,7 +6,6 @@
   "better_sunlit.slime_inspector.starving": "This slime is starving and losing happiness.",
   "better_sunlit.slime_inspector.environment_ok": "The inspected living conditions look fine.",
   "better_sunlit.slime_inspector.picky": "This Largo loses happiness if it eats from the same breed’s diet twice in a row.",
-  "better_sunlit.slime_inspector.furious": "This slime is furious and will not produce Plorts when fed.",
   "better_sunlit.script.villager_home": "Brings the invited villager to its housing and sets its home point.",
   "better_sunlit.script.cancel_action": "Don't do that.",
   "better_sunlit.script.invite_error": "Something went wrong! Tell Chakyl",

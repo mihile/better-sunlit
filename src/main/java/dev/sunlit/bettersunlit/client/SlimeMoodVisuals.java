@@ -3,12 +3,15 @@ package dev.sunlit.bettersunlit.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,7 +35,7 @@ public final class SlimeMoodVisuals {
     private static final int INITIAL_SYNC_TICKS = 5;
     private static final int PULSE_TICKS = 24;
     private static final int FULL_BRIGHT = 0x00F000F0;
-    private static final int LABEL_BACKGROUND = 0x55142120;
+    private static final ResourceLocation MOOD_FONT = new ResourceLocation("better_sunlit", "slime_mood");
     private static final int POSITIVE_COLOR = 0x94EFB0;
     private static final int NEGATIVE_COLOR = 0xFFA28D;
     private static final Component PLUS = Component.m_237113_("+");
@@ -44,17 +47,15 @@ public final class SlimeMoodVisuals {
     private SlimeMoodVisuals() {}
 
     public enum Mood {
-        HAPPY("happy", 0xADEB9F),
-        NEUTRAL("neutral", 0xE2E7E4),
-        SAD("sad", 0xFFD598),
-        FURIOUS("furious", 0xFFA39D);
+        HAPPY("\uE100"),
+        NEUTRAL("\uE101"),
+        SAD("\uE102"),
+        FURIOUS("\uE103");
 
-        final Component label;
-        final int color;
+        final Component icon;
 
-        Mood(String key, int color) {
-            this.label = Component.m_237115_("entity.splendid_slimes." + key);
-            this.color = color;
+        Mood(String glyph) {
+            this.icon = Component.m_237113_(glyph).m_130948_(Style.f_131099_.m_131140_(ChatFormatting.WHITE).m_131150_(MOOD_FONT));
         }
 
         public static Mood fromHappiness(int happiness, int happyThreshold, int unhappyThreshold, int furiousThreshold) {
@@ -64,6 +65,17 @@ public final class SlimeMoodVisuals {
             if (happiness <= unhappyThreshold) return SAD;
             return NEUTRAL;
         }
+    }
+
+    public static Component moodIcon(Component text) {
+        if (!(text.m_214077_() instanceof TranslatableContents translated)) return text;
+        return switch (translated.m_237508_()) {
+            case "entity.splendid_slimes.happy" -> Mood.HAPPY.icon;
+            case "entity.splendid_slimes.neutral" -> Mood.NEUTRAL.icon;
+            case "entity.splendid_slimes.sad" -> Mood.SAD.icon;
+            case "entity.splendid_slimes.furious" -> Mood.FURIOUS.icon;
+            default -> text;
+        };
     }
 
     public static void observe(LivingEntity slime, int happiness, int maximum, Mood mood) {
@@ -122,16 +134,15 @@ public final class SlimeMoodVisuals {
             try {
                 pose.m_85837_(x - cam.f_82479_, y + head - cam.f_82480_, z - cam.f_82481_);
                 if (label) {
-                    drawText(font, pose, camera, state.mood.label, 0.0F, 0.019F,
-                            0xFF000000 | state.mood.color, LABEL_BACKGROUND);
+                    drawText(font, pose, camera, state.mood.icon, 0.22F, 0.043F, 0xFFFFFFFF, false);
                 }
                 if (alpha >= 4) {
                     float progress = age / PULSE_TICKS;
                     float rise = 0.08F + progress * 0.45F;
-                    if (label) rise += 0.22F;
+                    if (label) rise += 0.45F;
                     int color = direction > 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
                     drawText(font, pose, camera, direction > 0 ? PLUS : MINUS, rise, 0.027F,
-                            (alpha << 24) | color, 0);
+                            (alpha << 24) | color, true);
                 }
                 drew = true;
             } finally {
@@ -146,15 +157,15 @@ public final class SlimeMoodVisuals {
     }
 
     private static void drawText(Font font, PoseStack pose, Camera camera, Component text, float rise, float scale,
-                                 int color, int background) {
+                                 int color, boolean shadow) {
         pose.m_85836_();
         try {
             pose.m_85837_(0.0D, rise, 0.0D);
             pose.m_252781_(camera.m_253121_());
             pose.m_85841_(-scale, -scale, scale);
             float left = -font.m_92852_(text) / 2.0F;
-            font.m_272077_(text, left, 0.0F, color, true, pose.m_85850_().m_252922_(),
-                    buffers, Font.DisplayMode.NORMAL, background, FULL_BRIGHT);
+            font.m_272077_(text, left, 0.0F, color, shadow, pose.m_85850_().m_252922_(),
+                    buffers, Font.DisplayMode.NORMAL, 0, FULL_BRIGHT);
         } finally {
             pose.m_85849_();
         }

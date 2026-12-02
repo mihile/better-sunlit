@@ -21,12 +21,12 @@ client_mixins = mixins_cfg.get('client', [])
 assert len(common_mixins) == 41 and {"DewDropSprinklerMixin", "BarnWanderMixin"}.issubset(common_mixins), common_mixins
 assert "HusbandryMoodScriptMixin" in common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 157 and {
+assert len(client_mixins) == 158 and {
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
     "PlatformRendererRegistryMixin", "ObeAmendmentsSignMixin", "SplendidSlimeMoodMixin",
-    "SplendidSlimeInspectorMixin",
+    "SplendidSlimeInspectorMixin", "SplendidSlimeJadeMoodMixin",
     "EmbersHusbandryToastMixin", "EmbersHusbandryOpacityMixin", "PainterHusbandryToastMixin",
 }.issubset(client_mixins), client_mixins
 
