@@ -93,7 +93,7 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 ## 탑재된 기능 상세
 
 <details>
-<summary><b>특수 UI 및 게임플레이 연출</b> — 리얼피싱, 물고기 연못, 해골 광산 엘리베이터, 가축 아이콘, 새벽 스프링클러, 전용 메뉴</summary>
+<summary><b>특수 UI 및 게임플레이 연출</b> — 리얼피싱, 물고기 연못, 해골 광산 엘리베이터, 가축 아이콘, 새벽 스프링클러, 호스 도르래 물 흡입, 전용 메뉴</summary>
 
 ### 리얼피싱 (RealFishing)
 ![리얼피싱 시연](docs/showcase/03_real_fishing.gif)
@@ -128,6 +128,12 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 ![새벽 스프링클러 연출](docs/showcase/05_dawn_sprinkler.gif)
 
 - 아침에 농지에 물을 주는 스프링클러에서 물방울이 회전하며 퍼지는 시각 효과를 추가하고, 가까운 여러 대가 동시에 작동할 때 분사음을 모아 깔끔하게 재생합니다.
+
+### Create 호스 도르래 물 흡입 연출
+![Create 호스 도르래 물 흡입 연출](docs/showcase/08_create_hose_suction.gif)
+
+- Create 호스 도르래가 물을 빨아들일 때 노즐 끝으로 마인크래프트 기본 기포와 작은 물방울이 가볍게 모여 빨려 들어가는 연출을 추가했습니다.
+- 유리 너머와 셰이더 물속에서도 자연스럽게 보이며, 실제로 물을 흡입할 때만 작동하고 출수구를 채울 때는 나타나지 않습니다.
 
 ### Better Sunlit 전용 화면 (메인 메뉴)
 ![Better Sunlit 메인 메뉴 화면](docs/showcase/01_better_sunlit_menu.gif)
