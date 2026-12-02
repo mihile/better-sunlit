@@ -11,7 +11,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -68,17 +67,6 @@ public final class SlimeMoodVisuals {
             if (happiness <= unhappyThreshold) return SAD;
             return NEUTRAL;
         }
-    }
-
-    public static Component moodIcon(Component text) {
-        if (!(text.m_214077_() instanceof TranslatableContents translated)) return text;
-        return switch (translated.m_237508_()) {
-            case "entity.splendid_slimes.happy" -> Mood.HAPPY.icon;
-            case "entity.splendid_slimes.neutral" -> Mood.NEUTRAL.icon;
-            case "entity.splendid_slimes.sad" -> Mood.SAD.icon;
-            case "entity.splendid_slimes.furious" -> Mood.FURIOUS.icon;
-            default -> text;
-        };
     }
 
     public static void observe(LivingEntity slime, int happiness, int maximum, Mood mood) {

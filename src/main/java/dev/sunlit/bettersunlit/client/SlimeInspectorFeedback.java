@@ -38,11 +38,10 @@ public final class SlimeInspectorFeedback {
     }
 
     static Component environmentSummary(Component original, boolean allGood, boolean hasWarnings) {
-        if (!allGood) return original;
-        if (hasWarnings) {
+        if (allGood && hasWarnings) {
             return Component.m_237115_("info.splendid_slimes.slime_inspector.not_happy").m_130940_(ChatFormatting.RED);
         }
-        return Component.m_237115_(PREFIX + "environment_ok").m_130940_(ChatFormatting.GREEN);
+        return original;
     }
 
     // Use the same block and fluid checks as SlimeUtils.cry without placing water or playing sounds.
