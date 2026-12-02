@@ -35,9 +35,6 @@ public final class SlimeInspectorFeedback {
         if (slime.hasTrait("picky") && slime.isLargo()) {
             messages.add(Component.m_237115_(PREFIX + "picky").m_130940_(ChatFormatting.YELLOW));
         }
-        if (slime.getHappiness() <= SplendidSlime.FURIOUS_THRESHOLD) {
-            messages.add(Component.m_237115_(PREFIX + "furious").m_130940_(ChatFormatting.RED));
-        }
     }
 
     static Component environmentSummary(Component original, boolean allGood, boolean hasWarnings) {

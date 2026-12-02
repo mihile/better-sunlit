@@ -3,6 +3,8 @@ package dev.sunlit.bettersunlit.client;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.Mood;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.MoodState;
 import dev.sunlit.bettersunlit.inline.EntryMixinPlugin;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public final class SlimeMoodVisualTests {
     public static void main(String[] args) {
@@ -12,6 +14,21 @@ public final class SlimeMoodVisualTests {
                 "The installed Splendid Slimes must enable the client mixin");
         check(!plugin.canApplyGate("example.AbsentSlime", mixin),
                 "The optional target must be skipped if absent");
+
+        String jadeMixin = "dev.sunlit.fishvisuals.mixin.SplendidSlimeJadeMoodMixin";
+        check(plugin.canApplyGate("io.github.chakyl.splendidslimes.jade.SlimeInfoComponentProvider", jadeMixin),
+                "The installed Splendid Slimes and Jade must enable the tooltip heart");
+        var font = new ResourceLocation("better_sunlit", "slime_mood");
+        var keys = new String[] { "happy", "neutral", "sad", "furious" };
+        for (int i = 0; i < keys.length; i++) {
+            Component icon = SlimeMoodVisuals.moodIcon(Component.m_237115_("entity.splendid_slimes." + keys[i]));
+            check(icon == Mood.values()[i].icon && icon.m_7383_().m_131192_().equals(font),
+                    "Jade and the head display must share the same heart: " + keys[i]);
+            check(icon.getString().equals(String.valueOf((char) (0xE100 + i))), "Expected exact bitmap glyph");
+            check(icon.m_7383_().m_131135_() != null, "The tooltip theme must not tint the heart");
+        }
+        Component wild = Component.m_237115_("entity.splendid_slimes.wild");
+        check(SlimeMoodVisuals.moodIcon(wild) == wild, "Keep unrelated tooltip text");
 
         check(mood(50) == Mood.FURIOUS && mood(51) == Mood.SAD, "Furious threshold");
         check(mood(300) == Mood.SAD && mood(301) == Mood.NEUTRAL, "Sad threshold");
