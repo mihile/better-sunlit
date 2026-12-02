@@ -18,14 +18,16 @@ assert SERVER_JAR.is_file(), f'Missing {SERVER_JAR}; build the server first'
 mixins_cfg = json.loads((ROOT / 'src/main/resources/better_sunlit_entry.mixins.json').read_text(encoding='utf8'))
 common_mixins = mixins_cfg.get('mixins', [])
 client_mixins = mixins_cfg.get('client', [])
-assert len(common_mixins) == 39 and "DewDropSprinklerMixin" not in common_mixins and "BarnWanderMixin" in common_mixins, common_mixins
+assert len(common_mixins) == 40 and "DewDropSprinklerMixin" not in common_mixins and "BarnWanderMixin" in common_mixins, common_mixins
+assert "HusbandryMoodScriptMixin" in common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 157 and {
+assert len(client_mixins) == 158 and {
     "ClientJadePondDataMixin",
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
     "PlatformRendererRegistryMixin", "ObeAmendmentsSignMixin", "SplendidSlimeMoodMixin",
+    "SplendidSlimeInspectorMixin",
     "EmbersHusbandryToastMixin", "EmbersHusbandryOpacityMixin", "PainterHusbandryToastMixin",
 }.issubset(client_mixins), client_mixins
 
@@ -115,6 +117,17 @@ subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp, 'dev.sunlit.fishvisuals.Re
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.client.SlimeMoodVisualTests'], cwd=str(INSTANCE), check=True)
+
+subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
+                'dev.sunlit.bettersunlit.husbandry.HusbandryMoodScriptTests'], cwd=str(INSTANCE), check=True)
+
+# Initialize vanilla registries for the slime inspector's real block states without starting Forge.
+vanilla_mc = next(entry for entry in filtered_entries if Path(entry).name.startswith('client-1.20.1-')
+                  and Path(entry).name.endswith('-srg.jar'))
+failureaccess = LIBRARIES / 'com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar'
+slime_cp = os.pathsep.join([vanilla_mc, run_cp, to_cmd_path(str(failureaccess))])
+subprocess.run([str(JDK / 'java.exe'), '-cp', slime_cp,
+                'dev.sunlit.bettersunlit.client.SlimeInspectorTests'], cwd=str(INSTANCE), check=True)
 
 # Run native-image equivalence in a separate JVM. The fixture inserts the same
 # accessor the mixin supplies and merges the actual installed Iris blend into

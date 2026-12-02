@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "BarnWanderMixin",
+    "HusbandryMoodScriptMixin",
     "EntityDataOrderMixin",
     "PerfButterflyVariantMixin",
     "PerfButterflyEntityMixin",
@@ -142,6 +143,7 @@
     "PainterHusbandryToastMixin",
     "ObeAmendmentsSignMixin",
     "SplendidSlimeMoodMixin",
+    "SplendidSlimeInspectorMixin",
     "PerfModelBakeryPrewarmMixin",
     "PerfModelBakeEventHelperMixin",
     "PerfBakedModelOverrideRegistryAccessor",
