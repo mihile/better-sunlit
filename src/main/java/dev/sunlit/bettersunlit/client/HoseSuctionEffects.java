@@ -40,7 +40,6 @@ public final class HoseSuctionEffects {
     private static final int FADE_START = 22;
     private static final int LIFETIME = 28;
     private static final int MAX_FLOWS = 24;
-    private static final int STREAM_SEGMENTS = 5;
     private static final double TWO_PI = Math.PI * 2.0D;
     private static final Map<Long, Long> DRAIN_SOUNDS = new HashMap<>();
     private static final Map<Long, Flow> FLOWS = new HashMap<>();
@@ -105,20 +104,15 @@ public final class HoseSuctionEffects {
         ClientLevel level = mc.f_91073_;
         if (level == null || level != currentLevel) return;
         ParticleStatus setting = mc.f_91066_.m_231929_().m_231551_();
-        int streams = switch (setting) {
-            case ALL -> 14;
-            case DECREASED -> 9;
-            case MINIMAL -> 5;
-        };
         int bubbles = switch (setting) {
-            case ALL -> 18;
-            case DECREASED -> 12;
-            case MINIMAL -> 6;
+            case ALL -> 26;
+            case DECREASED -> 16;
+            case MINIMAL -> 8;
         };
         int droplets = switch (setting) {
-            case ALL -> 12;
-            case DECREASED -> 8;
-            case MINIMAL -> 4;
+            case ALL -> 22;
+            case DECREASED -> 13;
+            case MINIMAL -> 6;
         };
 
         Vec3 view = event.getCamera().m_90583_();
@@ -130,7 +124,7 @@ public final class HoseSuctionEffects {
         long now = level.m_46467_();
 
         // World-lit cutout pass writes opaque depth before translucent water/glass so shaders render
-        // realistic water depth over the suction effect without neon emissive glow.
+        // realistic water depth over the gentle suction particles without emissive glow.
         var pixelType = RenderType.m_110443_(WHITE, false);
         var pixelVerts = buffers.m_6299_(pixelType);
         for (Flow flow : FLOWS.values()) {
@@ -157,13 +151,12 @@ public final class HoseSuctionEffects {
             double seed = (origin.m_123341_() * 31L ^ origin.m_123343_() * 17L) * 0.19D;
             double swirlSign = ((origin.m_123341_() + origin.m_123343_()) & 1) == 0 ? 1.0D : -1.0D;
 
-            renderPixelStreams(level, pixelVerts, pose, normal, worldMouth, mouth, age, strength, seed, swirlSign, solidBelow, streams, light);
             renderNozzleFoam(pixelVerts, pose, normal, mouth, age, strength, seed, swirlSign, light);
             renderWaterPixels(level, pixelVerts, pose, normal, worldMouth, mouth, age, strength, seed, swirlSign, solidBelow, droplets, light);
         }
         buffers.m_109912_(pixelType);
 
-        // Vanilla Minecraft bubble sprites pulled inward along the same suction funnel.
+        // Vanilla Minecraft bubble sprites gently pulled inward into the nozzle opening.
         var bubbleType = RenderType.m_110443_(BUBBLE, false);
         var bubbleVerts = buffers.m_6299_(bubbleType);
         for (Flow flow : FLOWS.values()) {
@@ -197,8 +190,8 @@ public final class HoseSuctionEffects {
 
     private static int sampleLight(ClientLevel level, BlockPos pos) {
         int raw = LevelRenderer.m_109541_(level, pos);
-        // Use clean daylight-level lightmap on non-emissive entityCutoutNoCull so water foam
-        // stays readable behind glass and shader water without neon bloom.
+        // Use clean daylight-level lightmap on non-emissive entityCutoutNoCull so bubbles and droplets
+        // stay readable behind glass and shader water without neon bloom.
         int block = Math.max(15, (raw >>> 4) & 15);
         int sky = Math.max(15, (raw >>> 20) & 15);
         return (sky << 20) | (block << 4);
@@ -207,86 +200,33 @@ public final class HoseSuctionEffects {
     private static double clampClearRadius(ClientLevel level, Vec3 worldMouth, double angle, double yOffset, double desired) {
         double cosA = Math.cos(angle);
         double sinA = Math.sin(angle);
-        for (double probe = 0.38D; probe <= desired + 0.06D; probe += 0.16D) {
+        for (double probe = 0.36D; probe <= desired + 0.06D; probe += 0.16D) {
             BlockPos bp = BlockPos.m_274561_(
                     worldMouth.f_82479_ + cosA * probe,
                     worldMouth.f_82480_ + yOffset,
                     worldMouth.f_82481_ + sinA * probe);
             if (!level.m_8055_(bp).m_60812_(level, bp).m_83281_()) {
-                return Math.max(0.32D, probe - 0.14D);
+                return Math.max(0.30D, probe - 0.14D);
             }
         }
         return desired;
     }
 
-    private static void renderPixelStreams(ClientLevel level, VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
-                                           Vec3 worldMouth, Vec3 mouth, float age, float strength,
-                                           double seed, double swirlSign, boolean solidBelow, int count, int light) {
-        Vec3[] points = new Vec3[STREAM_SEGMENTS + 1];
-        double[] widths = new double[STREAM_SEGMENTS + 1];
-        int[] colors = new int[STREAM_SEGMENTS + 1];
-
-        for (int i = 0; i < count; i++) {
-            double period = 10.5D + (i % 4) * 1.5D;
-            double raw = age / period + i * 0.6180339887D;
-            double p = raw - Math.floor(raw);
-            double tailP = Math.max(0.0D, p - 0.42D);
-            double headU = easeInSuction(p);
-            double tailU = easeInSuction(tailP);
-            if (headU - tailU < 0.05D) continue;
-
-            double env = Math.min(1.0D, Math.min(p * 5.5D, (1.0D - p) * 6.5D)) * strength;
-            if (env <= 0.12D) continue;
-
-            double baseAngle = seed + i * (TWO_PI / count) + age * 0.018D * swirlSign;
-            boolean upperTier = (i % 3) != 0;
-            double desiredRadius = upperTier ? (0.82D + (i % 3) * 0.16D) : (0.70D + (i % 3) * 0.14D);
-            double outerRadius = clampClearRadius(level, worldMouth, baseAngle, 0.32D, desiredRadius);
-            double wallBoost = desiredRadius > outerRadius ? (desiredRadius - outerRadius) * 0.45D : 0.0D;
-
-            double outerHeight;
-            if (!solidBelow && i % 4 == 3) {
-                outerHeight = -(0.32D + (i % 3) * 0.10D);
-            } else if (upperTier) {
-                outerHeight = 0.50D + ((i % 4) / 3.0D) * 0.45D + wallBoost;
-            } else {
-                outerHeight = 0.14D + ((i % 3) / 2.0D) * 0.26D + wallBoost * 0.5D;
-            }
-            double swirlAmount = swirlSign * (0.48D + (i % 3) * 0.14D);
-            // Authentic 1-pixel Minecraft voxel width (~0.9 to 1.2 of a 1/16 block pixel), blocky stepped ends.
-            double baseHalfWidth = (i % 2 == 0 ? 0.032D : 0.025D) * Math.min(1.0D, env * 1.2D);
-
-            int headColor = i % 3 == 0 ? 0xFFFFFF : (i % 3 == 1 ? 0xE6F3FC : 0xCEE6F8);
-            int tailColor = i % 3 == 0 ? 0xC6E2F6 : (i % 3 == 1 ? 0xA8D0EE : 0x8EBDE6);
-
-            for (int s = 0; s <= STREAM_SEGMENTS; s++) {
-                double frac = (double) s / STREAM_SEGMENTS;
-                double u = tailU + (headU - tailU) * frac;
-                points[s] = pointOnFunnel(mouth, baseAngle, outerRadius, outerHeight, swirlAmount, u, solidBelow);
-                // Blocky 2-step Minecraft pixel bar (square ends, no sharp anime needle tips).
-                double stepWidth = frac < 0.38D ? 0.65D : 1.0D;
-                widths[s] = baseHalfWidth * stepWidth * (1.0D - 0.22D * u);
-                colors[s] = frac < 0.45D ? tailColor : headColor;
-            }
-            emitBlockyRibbon(vertices, pose, normal, points, widths, colors, STREAM_SEGMENTS, light);
-        }
-    }
-
     private static void renderNozzleFoam(VertexConsumer vertices, Matrix4f pose, Matrix3f normal, Vec3 mouth,
                                          float age, float strength, double seed, double swirlSign, int light) {
-        // Blocky Minecraft foam pixels churning around the copper nozzle rim.
+        // Light foam pixels gently pulled into the copper nozzle rim.
         int count = 6;
         for (int i = 0; i < count; i++) {
-            double raw = age / 9.5D + i / (double) count;
+            double raw = age / 10.0D + i / (double) count;
             double p = raw - Math.floor(raw);
-            double theta = seed + i * (TWO_PI / count) + age * 0.22D * swirlSign + p * 0.95D * swirlSign;
-            double r = 0.29D - 0.13D * p;
-            double y = 0.11D - 0.06D * p;
+            double theta = seed + i * (TWO_PI / count) + age * 0.18D * swirlSign + p * 0.70D * swirlSign;
+            double r = 0.28D - 0.18D * p;
+            double y = 0.09D - 0.05D * p;
             Vec3 center = mouth.m_82520_(Math.cos(theta) * r, y, Math.sin(theta) * r);
             double env = Math.min(1.0D, Math.min(p * 5.0D, (1.0D - p) * 6.0D)) * strength;
-            double half = (0.036D + (i % 2) * 0.010D) * env;
+            double half = (0.032D + (i % 2) * 0.008D) * env;
             if (half < 0.009D) continue;
-            int color = i % 2 == 0 ? 0xF5FAFF : 0xCEE5F7;
+            int color = i % 2 == 0 ? 0xF4FAFF : 0xD2E8F8;
             emitBillboardSquare(vertices, pose, normal, center, half, color, light, false);
         }
     }
@@ -294,27 +234,31 @@ public final class HoseSuctionEffects {
     private static void renderWaterPixels(ClientLevel level, VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
                                           Vec3 worldMouth, Vec3 mouth, float age, float strength,
                                           double seed, double swirlSign, boolean solidBelow, int count, int light) {
+        // Group droplets into gentle suction lanes so inward motion reads naturally without any lines/blades.
+        int lanes = Math.max(4, count / 2);
         for (int i = 0; i < count; i++) {
-            double period = 9.2D + (i % 5) * 1.4D;
-            double raw = age / period + (i + 0.3D) * 0.3819660113D;
+            int lane = i % lanes;
+            int rank = i / lanes;
+            double period = 10.5D + (lane % 4) * 1.4D;
+            double raw = age / period + lane * 0.6180339887D - rank * 0.14D;
             double p = raw - Math.floor(raw);
             double u = easeInSuction(p);
-            double env = Math.min(1.0D, Math.min(p * 6.0D, (1.0D - p) * 7.0D)) * strength;
+            double env = Math.min(1.0D, Math.min(p * 5.5D, (1.0D - p) * 6.5D)) * strength;
             if (env <= 0.10D) continue;
 
-            double angle = seed * 1.7D + i * (TWO_PI / count) + age * 0.020D * swirlSign;
-            double desiredRadius = 0.72D + (i % 3) * 0.18D;
-            double outerRadius = clampClearRadius(level, worldMouth, angle, 0.32D, desiredRadius);
-            double outerHeight = (!solidBelow && i % 4 == 3)
-                    ? -(0.26D + (i % 3) * 0.10D)
-                    : (0.16D + ((i * 3) % 5) * 0.18D);
-            double swirlAmount = swirlSign * (0.52D + (i % 2) * 0.16D);
+            double angle = seed * 1.5D + lane * (TWO_PI / lanes) + age * 0.016D * swirlSign;
+            double desiredRadius = 0.66D + (lane % 4) * 0.14D;
+            double outerRadius = clampClearRadius(level, worldMouth, angle, 0.30D, desiredRadius);
+            double outerHeight = (!solidBelow && lane % 4 == 3)
+                    ? -(0.26D + (lane % 3) * 0.09D)
+                    : (0.12D + ((lane * 3) % 5) * 0.17D);
+            double swirlAmount = swirlSign * (0.38D + (lane % 3) * 0.10D);
 
             Vec3 center = pointOnFunnel(mouth, angle, outerRadius, outerHeight, swirlAmount, u, solidBelow);
-            double half = (0.036D + (i % 3 == 0 ? 0.012D : 0.0D)) * env * (1.0D - 0.30D * u);
-            if (half < 0.010D) continue;
+            double half = (rank == 0 ? 0.034D : 0.025D) * env * (1.0D - 0.35D * u);
+            if (half < 0.009D) continue;
 
-            int color = i % 3 == 0 ? 0xF4FAFF : (i % 3 == 1 ? 0xCAE4F7 : 0x9AC7EC);
+            int color = rank == 0 ? 0xF2F9FF : (lane % 2 == 0 ? 0xCBE6F9 : 0xA2CEF0);
             emitBillboardSquare(vertices, pose, normal, center, half, color, light, false);
         }
     }
@@ -322,27 +266,31 @@ public final class HoseSuctionEffects {
     private static void renderBubbles(ClientLevel level, VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
                                       Vec3 worldMouth, Vec3 mouth, float age, float strength,
                                       double seed, double swirlSign, boolean solidBelow, int count, int light) {
+        int lanes = Math.max(4, count / 2);
         for (int i = 0; i < count; i++) {
-            double period = 10.2D + (i % 5) * 1.5D;
-            double raw = age / period + (i + 0.5D) * 0.6180339887D;
+            int lane = i % lanes;
+            int rank = i / lanes;
+            double period = 11.2D + (lane % 4) * 1.5D;
+            double raw = age / period + lane * 0.3819660113D - rank * 0.16D;
             double p = raw - Math.floor(raw);
             double u = easeInSuction(p);
-            double env = Math.min(1.0D, Math.min(p * 5.5D, (1.0D - p) * 6.5D)) * strength;
+            double env = Math.min(1.0D, Math.min(p * 5.0D, (1.0D - p) * 6.0D)) * strength;
             if (env <= 0.12D) continue;
 
-            double angle = seed * 1.3D + i * (TWO_PI / count) + age * 0.022D * swirlSign;
-            double desiredRadius = 0.76D + (i % 3) * 0.18D;
-            double outerRadius = clampClearRadius(level, worldMouth, angle, 0.34D, desiredRadius);
-            double outerHeight = (!solidBelow && i % 4 == 3)
-                    ? -(0.30D + (i % 3) * 0.10D)
-                    : (0.16D + ((i * 2) % 5) * 0.20D);
-            double swirlAmount = swirlSign * (0.56D + (i % 3) * 0.14D);
+            double angle = seed * 1.1D + lane * (TWO_PI / lanes) + age * 0.018D * swirlSign;
+            double desiredRadius = 0.68D + (lane % 4) * 0.15D;
+            double outerRadius = clampClearRadius(level, worldMouth, angle, 0.32D, desiredRadius);
+            double outerHeight = (!solidBelow && lane % 4 == 3)
+                    ? -(0.28D + (lane % 3) * 0.10D)
+                    : (0.12D + ((lane * 2) % 5) * 0.18D);
+            double swirlAmount = swirlSign * (0.42D + (lane % 3) * 0.10D);
 
             Vec3 center = pointOnFunnel(mouth, angle, outerRadius, outerHeight, swirlAmount, u, solidBelow);
-            double half = (0.076D + (i % 3) * 0.020D) * env * (1.0D - 0.35D * u);
+            double baseHalf = (rank == 0 ? 0.082D : 0.062D) + (lane % 3) * 0.010D;
+            double half = baseHalf * env * (1.0D - 0.40D * u);
             if (half < 0.020D) continue;
 
-            int color = i % 2 == 0 ? 0xFFFFFF : 0xE2F1FC;
+            int color = rank == 0 ? 0xFFFFFF : 0xE2F2FD;
             emitBillboardSquare(vertices, pose, normal, center, half, color, light, true);
         }
     }
@@ -354,39 +302,13 @@ public final class HoseSuctionEffects {
     private static Vec3 pointOnFunnel(Vec3 mouth, double angle, double outerRadius, double outerHeight,
                                       double swirlAmount, double u, boolean solidBelow) {
         double d = 1.0D - u;
-        double radius = 0.04D + outerRadius * (0.18D * d + 0.82D * d * d);
-        double turn = angle + swirlAmount * (0.28D * u + 0.72D * u * u);
+        double radius = 0.03D + outerRadius * (0.20D * d + 0.80D * d * d);
+        double turn = angle + swirlAmount * (0.25D * u + 0.75D * u * u);
         double height = 0.04D + outerHeight * Math.sin(d * (Math.PI * 0.5D));
         if (solidBelow && height < 0.04D) {
             height = 0.04D;
         }
         return mouth.m_82520_(Math.cos(turn) * radius, height, Math.sin(turn) * radius);
-    }
-
-    private static void emitBlockyRibbon(VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
-                                         Vec3[] points, double[] widths, int[] colors, int segments, int light) {
-        Vec3[] rights = new Vec3[segments + 1];
-        for (int s = 0; s <= segments; s++) {
-            Vec3 tangent = (s == 0)
-                    ? points[1].m_82546_(points[0])
-                    : (s == segments ? points[s].m_82546_(points[s - 1]) : points[s + 1].m_82546_(points[s - 1]));
-            Vec3 toCam = points[s].m_82490_(-1.0D);
-            Vec3 right = tangent.m_82537_(toCam);
-            double lenSq = right.m_82556_();
-            rights[s] = lenSq < 1.0E-8D ? (s > 0 ? rights[s - 1] : Vec3.f_82478_) : right.m_82490_(1.0D / Math.sqrt(lenSq));
-        }
-        for (int s = 0; s < segments; s++) {
-            Vec3 p0 = points[s];
-            Vec3 p1 = points[s + 1];
-            Vec3 w0 = rights[s].m_82490_(widths[s]);
-            Vec3 w1 = rights[s + 1].m_82490_(widths[s + 1]);
-            int c0 = colors[s];
-            int c1 = colors[s + 1];
-            vertex(vertices, pose, normal, p0.m_82546_(w0), 0.5F, 0.5F, c0, light);
-            vertex(vertices, pose, normal, p0.m_82549_(w0), 0.5F, 0.5F, c0, light);
-            vertex(vertices, pose, normal, p1.m_82549_(w1), 0.5F, 0.5F, c1, light);
-            vertex(vertices, pose, normal, p1.m_82546_(w1), 0.5F, 0.5F, c1, light);
-        }
     }
 
     private static void emitBillboardSquare(VertexConsumer vertices, Matrix4f pose, Matrix3f normal,
