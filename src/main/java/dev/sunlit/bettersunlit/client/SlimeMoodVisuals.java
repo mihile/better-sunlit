@@ -3,14 +3,17 @@ package dev.sunlit.bettersunlit.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
+import io.github.chakyl.splendidslimes.entity.SplendidSlime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -24,7 +27,8 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = SunlitFishVisuals.ID, value = Dist.CLIENT)
 public final class SlimeMoodVisuals {
     private static final ResourceLocation INSPECTOR = new ResourceLocation("splendid_slimes", "slime_inspector");
-    private static final double STATUS_RANGE_SQ = 12.0D * 12.0D;
+    static final double STATUS_RANGE = 16.0D;
+    private static final double STATUS_RANGE_SQ = STATUS_RANGE * STATUS_RANGE;
     private static final double PULSE_RANGE_SQ = 16.0D * 16.0D;
     private static final int INITIAL_SYNC_TICKS = 5;
     private static final int PULSE_TICKS = 24;
@@ -82,11 +86,17 @@ public final class SlimeMoodVisuals {
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.m_91087_();
-        syncLevel(mc.f_91073_);
+        ClientLevel level = mc.f_91073_;
+        syncLevel(level);
         var player = mc.f_91074_;
-        if (player == null || MOODS.isEmpty() || mc.f_91066_.f_92063_) return;
+        if (player == null || level == null || mc.f_91066_.f_92063_) return;
 
         boolean inspecting = isInspector(player.m_21205_()) || isInspector(player.m_21206_());
+        if (inspecting) {
+            SplendidSlimeScanner.syncNearby(level, player, STATUS_RANGE);
+        }
+        if (MOODS.isEmpty()) return;
+
         var camera = event.getCamera();
         float partialTick = event.getPartialTick();
         var pose = event.getPoseStack();
@@ -97,7 +107,7 @@ public final class SlimeMoodVisuals {
         boolean drewPulse = false;
         for (var entry : MOODS.entrySet()) {
             LivingEntity slime = entry.getKey();
-            if (!slime.m_6084_() || slime.m_20145_()) continue;
+            if (slime.m_9236_() != level || !slime.m_6084_() || slime.m_20145_()) continue;
             double distance = slime.m_20280_(player);
             if (distance > PULSE_RANGE_SQ) continue;
 
@@ -128,6 +138,30 @@ public final class SlimeMoodVisuals {
         }
         if (drewIcon) iconBuffers.m_109912_(iconType);
         if (drewPulse) buffers.m_109911_();
+    }
+
+    private static void syncFromRender(LivingEntity slime, int happiness, int maximum, Mood mood) {
+        MoodState state = MOODS.get(slime);
+        if (state == null) {
+            state = new MoodState();
+            state.observe(happiness, maximum, mood, slime.f_19797_);
+            MOODS.put(slime, state);
+        } else {
+            state.syncMood(mood);
+        }
+    }
+
+    private static final class SplendidSlimeScanner {
+        static void syncNearby(ClientLevel level, Entity player, double range) {
+            AABB box = player.m_20191_().m_82400_(range);
+            for (SplendidSlime slime : level.m_45976_(SplendidSlime.class, box)) {
+                if (!slime.m_6084_() || slime.m_20145_()) continue;
+                int happiness = slime.getHappiness();
+                Mood mood = Mood.fromHappiness(happiness, SplendidSlime.HAPPY_THRESHOLD,
+                        SplendidSlime.UNHAPPY_THRESHOLD, SplendidSlime.FURIOUS_THRESHOLD);
+                syncFromRender(slime, happiness, SplendidSlime.MAX_HAPPINESS, mood);
+            }
+        }
     }
 
     private static boolean isInspector(ItemStack stack) {
@@ -172,6 +206,14 @@ public final class SlimeMoodVisuals {
                 direction = next;
                 pulseStart = tick;
             }
+        }
+
+        void syncMood(Mood nextMood) {
+            mood = nextMood;
+        }
+
+        Mood currentMood() {
+            return mood;
         }
 
         int pulseDirection(int tick) {
