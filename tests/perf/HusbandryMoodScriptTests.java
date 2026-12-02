@@ -31,10 +31,14 @@ public final class HusbandryMoodScriptTests {
         cx.evaluateString(scope, """
                 function check(ok, message) { if (!ok) throw new Error(message); }
                 var Text = {
-                  of: function(json) { return JSON.parse(json); },
-                  translatable: function() { return {gold: neutral, red: neutral, green: neutral, darkRed: neutral}; }
+                  of: function(json) { return message(JSON.parse(json)); },
+                  translatable: function(key) { return message({translate: key}); }
                 };
-                function neutral() { return {}; }
+                function message(text) {
+                  text.gold = text.red = text.green = text.darkRed = function() { return text; };
+                  text.toJson = function() { return JSON.stringify(text); };
+                  return text;
+                }
                 var NBT = {stringTag: function(json) { return json; }};
                 var messages = [];
                 var player = {tell: function(text) { messages.push(text); }};
@@ -81,7 +85,78 @@ public final class HusbandryMoodScriptTests {
                 global.getAnimalIsNotCramped = function() { return true; };
                 check(global.getOrFetchMood(level, target, 22, player, false) === 344, 'Leave working mood boosts intact');
                 check(messages.length === 0, 'Ordinary production must remain silent');
+
+                messages = [];
+                data.ageLastFed = 24;
+                data.ageLastPet = 24;
+                data.ageLastBoosted = 0;
+                data.clockwork = false;
+                global.getAnimalIsNotCramped = function(entity, radius, glow) {
+                  check(!glow, 'A preview must never apply glowing to nearby animals');
+                  return false;
+                };
+                check(global.betterSunlitPreviewAnimalMood(level, target, 24, player.tell) === 160,
+                    'Preview uses the current calculation when the day changes');
+                check(moodLine('current').with[0] === '160' && !moodLine('production'),
+                    'Read-only inspection returns the correct new-day report');
+                check(data.ageLastSetMood === 22 && data.lastMood === 344,
+                    'Hovering must not write any daily production state');
                 """, "Mood regression checks", 1, null);
+
+        String scanner = "server_scripts:entities/animalMoodScanner.js";
+        String[] scannerSource = Files.readAllLines(Path.of("minecraft/kubejs/server_scripts/entities/animalMoodScanner.js"))
+                .toArray(String[]::new);
+        String[] withPreview = HusbandryMoodScript.apply(scanner, scannerSource);
+        check(withPreview != scannerSource && HusbandryMoodScript.apply(scanner, withPreview) == withPreview,
+                "Supply the preview responder just once");
+        cx.evaluateString(scope, """
+                var originalScannerRegistrations = 0, received = null, logOut = null;
+                var console = {info: function() {}};
+                var ItemEvents = {entityInteracted: function() { originalScannerRegistrations++; }};
+                var NetworkEvents = { dataReceived: function(channel, callback) { received = callback; }};
+                var PlayerEvents = { loggedOut: function(callback) { logOut = callback; }};
+                """, "Scanner fixture declarations", 1, null);
+        cx.evaluateString(scope, String.join("\n", withPreview), scanner, 1, null);
+        Object entities = cx.evaluateString(scope, """
+                check(originalScannerRegistrations === 1 && !!received, 'Register both actions');
+                function mob(id, x, isAnimal) {
+                  return { getId: function() { return id; }, getUUID: function() { return 'uuid-' + id; },
+                    x: x, y: 0, z: 0, type: 'minecraft:cow', isAnimal: isAnimal,
+                    isAlive: function() { return true; }, getPos: function() { return {}; },
+                    persistentData: data };
+                }
+                [mob(3, 3, true), mob(4, 8, true), mob(8, 13, true), mob(9, 2, false)];
+                """, "Animal fixture", 1, null);
+        var nativeAnimals = new java.util.ArrayList<>((java.util.List<?>) entities);
+        dev.latvian.mods.rhino.ScriptableObject.putProperty(scope, "near", Context.javaToJS(cx, nativeAnimals, scope), cx);
+        cx.evaluateString(scope, """
+                var sent = [];
+                level.dimension = 'minecraft:overworld';
+                level.getEntitiesWithin = function() { return near; };
+                global.getDay = function() { return 24; };
+                global.checkEntityTag = function(entity, tag) { return tag === 'society:husbandry_animal' && entity.isAnimal; };
+                var viewer = {
+                  getUUID: function() { return 'viewer'; }, isFake: function() { return false; },
+                  isSpectator: function() { return false; }, age: 40, mainHandItem: {id: 'minecraft:air'},
+                  offHandItem: {id: 'minecraft:air'}, level: level, x: 0, y: 0, z: 0,
+                  boundingBox: {inflate: function() { return {}; }},
+                  sendData: function(channel, value) { sent.push(value); }
+                };
+                var request = { player: viewer, data: {getInt: function(key) { return key === 'target' ? 3 : 7; }}};
+                received(request);
+                check(!sent.length, 'Ignore a request without the scanner');
+                viewer.offHandItem.id = 'society:mood_scanner';
+                received(request);
+                check(sent.length === 1 && sent[0].animals.length === 2 && sent[0].session === 7,
+                    'Return only eligible nearby animals for this scanner session');
+                check(sent[0].animals[0].mood === 160 && sent[0].focus === 3 && sent[0].detail.length > 0,
+                    'Share the live mood and the right-click report for the aimed animal');
+                check(data.ageLastSetMood === 22 && data.lastMood === 344,
+                    'Sending a preview must keep the daily production cache intact');
+                received(request);
+                check(sent.length === 1, 'Rate-limit repeated requests in the same tick');
+                logOut({player: viewer});
+                """, "Animal mood packet checks", 1, null);
         System.out.println("PASS: husbandry scanner reports current conditions and cached production mood");
     }
 

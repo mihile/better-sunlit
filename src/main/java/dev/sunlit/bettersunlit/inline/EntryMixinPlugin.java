@@ -334,6 +334,8 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
                     "1d49be97760779daeb40ac5c820ab5cb1c8798e2aa768360cdb2db7f4418548d")
                 && matchesLegacy("io.github.chakyl.splendidslimes.util.SlimeComfortUtils",
                     "b73b49263e19863ce73438db0340da27027f19fee320e5a30ac2a5a2592ce2c8");
+            case "AnimalMoodReplyMixin" ->
+                matchesLegacy(target,"9f4878e7349b9b03cb0aed24a477d0b583672df70a99916732b2e1b70f2df96e");
             case "SplendidSlimeJadeMoodMixin" ->
                 matchesLegacy(target,"3a5bfbb1e8f7a9745aa06a9c5c0fe06a2b3166174ff38d4528fc19ecacba3a61")
                 && matchesLegacy("snownee.jade.api.ITooltip",

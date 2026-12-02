@@ -134,7 +134,7 @@ public final class SlimeMoodVisuals {
             try {
                 pose.m_85837_(x - cam.f_82479_, y + head - cam.f_82480_, z - cam.f_82481_);
                 if (label) {
-                    drawText(font, pose, camera, state.mood.icon, 0.22F, 0.043F, 0xFFFFFFFF, false);
+                    drawText(font, pose, camera, state.mood.icon, 0.22F, 0.043F, 0xFFFFFFFF, false, buffers);
                 }
                 if (alpha >= 4) {
                     float progress = age / PULSE_TICKS;
@@ -142,7 +142,7 @@ public final class SlimeMoodVisuals {
                     if (label) rise += 0.45F;
                     int color = direction > 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
                     drawText(font, pose, camera, direction > 0 ? PLUS : MINUS, rise, 0.027F,
-                            (alpha << 24) | color, true);
+                            (alpha << 24) | color, true, buffers);
                 }
                 drew = true;
             } finally {
@@ -156,8 +156,8 @@ public final class SlimeMoodVisuals {
         return !stack.m_41619_() && INSPECTOR.equals(ForgeRegistries.ITEMS.getKey(stack.m_41720_()));
     }
 
-    private static void drawText(Font font, PoseStack pose, Camera camera, Component text, float rise, float scale,
-                                 int color, boolean shadow) {
+    static void drawText(Font font, PoseStack pose, Camera camera, Component text, float rise, float scale,
+                         int color, boolean shadow, MultiBufferSource buffers) {
         pose.m_85836_();
         try {
             pose.m_85837_(0.0D, rise, 0.0D);
