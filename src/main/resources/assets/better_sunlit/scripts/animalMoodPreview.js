@@ -58,29 +58,29 @@
         state.samples.delete(animal.id);
         previous = null;
       }
-      if (previous && age - previous.at < (focus ? 10 : 50) && (!focus || previous.lines)) return;
+      var inspect = focus && typeof global.betterSunlitAnimalInspection === "function";
+      if (previous && age - previous.at < (inspect ? 10 : 50) && (!inspect || previous.inspection)) return;
 
       var cost = global.coldMobs.includes(animal.entity.type) ? 6 : 1;
+      if (inspect) cost *= 2;
       if (budget < cost) return;
       budget -= cost;
 
-      var lines = focus ? [] : null;
-      var mood = global.betterSunlitPreviewAnimalMood(level, animal.entity, day, lines ? function (message) {
-        lines.push(String(message.toJson()));
-      } : null);
+      var mood = global.betterSunlitPreviewAnimalMood(level, animal.entity, day, false);
       if (!Number.isFinite(mood)) return;
-      state.samples.set(animal.id, { uuid: animal.uuid, at: age, mood: mood, lines: lines });
+      var inspection = inspect ? global.betterSunlitAnimalInspection(level, animal.entity, day) : null;
+      state.samples.set(animal.id, { uuid: animal.uuid, at: age, mood: mood, inspection: inspection });
     });
 
     var animals = [];
-    var detail = [];
+    var response = { dimension: dimension, session: session, animals: animals, focus: targetId };
     nearby.forEach(function (animal) {
       var sample = state.samples.get(animal.id);
       if (!sample) return;
       animals.push({ id: animal.id, uuid: sample.uuid, mood: sample.mood });
-      if (animal.id === targetId && sample.lines) detail = sample.lines;
+      if (animal.id === targetId && sample.inspection) response.inspection = sample.inspection;
     });
-    player.sendData(replyChannel, { dimension: dimension, session: session, animals: animals, focus: targetId, detail: detail });
+    player.sendData(replyChannel, response);
   });
 
   PlayerEvents.loggedOut(function (event) { scans.delete(String(event.player.getUuid())); });

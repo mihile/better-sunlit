@@ -20,7 +20,7 @@ public final class HusbandryMoodScriptTests {
         check(HusbandryMoodScript.apply("server_scripts:other.js", source) == source,
                 "Unrelated scripts must be left alone");
         String[] revised = HusbandryMoodScript.apply(LOCATION, source);
-        check(revised != source, "The installed Society mood report must be replaced");
+        check(revised != source, "The installed calculation must expose a read-only mood");
         check(HusbandryMoodScript.apply(LOCATION, revised) == revised, "The replacement must run once");
 
         // Execute the real script using the installed Rhino, with no world or Forge launch.
@@ -35,7 +35,7 @@ public final class HusbandryMoodScriptTests {
                   translatable: function(key) { return message({translate: key}); }
                 };
                 function message(text) {
-                  text.gold = text.red = text.green = text.darkRed = function() { return text; };
+                  text.gold = text.red = text.green = text.darkRed = text.gray = text.noColor = function() { return text; };
                   text.toJson = function() { return JSON.stringify(text); };
                   return text;
                 }
@@ -55,17 +55,10 @@ public final class HusbandryMoodScriptTests {
                 global.compareDay = function(day, before, delta) { return day < before || day - before >= delta; };
                 global.getSeasonFromBiome = function() { return 'spring'; };
                 global.getAnimalIsNotCramped = function() { return true; };
-                function moodLine(kind) {
-                  return messages.find(function(line) {
-                    return line.translate === 'better_sunlit.husbandry.mood.' + kind;
-                  });
-                }
-
                 check(global.getOrFetchMood(level, target, 20, player, true) === 64, 'Keep the cached production mood');
-                check(moodLine('current').with[0] === '256', 'Display mood from current conditions');
-                check(moodLine('production').with[0] === '64', 'Show production mood when different');
-                check(moodLine('production').fallback.indexOf('%s') >= 0, 'Provide fallback text for other clients');
-                check(data.ageLastSetMood === 20, 'An inspection must not advance a same-day cache');
+                check(messages.length === 1 && messages[0].translate === 'society.husbandry.mood.final_mood',
+                    'Keep the original right-click debug text');
+                check(data.ageLastSetMood === 20, 'A same-day check must keep the production cache');
 
                 messages = [];
                 data.ageLastPet = 0;
@@ -73,8 +66,6 @@ public final class HusbandryMoodScriptTests {
                 level.raining = true;
                 global.getAnimalIsNotCramped = function() { return false; };
                 check(global.getOrFetchMood(level, target, 21, player, true) === 0, 'A new day keeps the native floor');
-                check(moodLine('current').with[0] === '0', 'Display the actual lower bound');
-                check(!moodLine('production'), 'Single line when current and applied mood are identical');
 
                 messages = [];
                 data.ageLastPet = 22;
@@ -95,10 +86,9 @@ public final class HusbandryMoodScriptTests {
                   check(!glow, 'A preview must never apply glowing to nearby animals');
                   return false;
                 };
-                check(global.betterSunlitPreviewAnimalMood(level, target, 24, player.tell) === 160,
+                check(global.betterSunlitPreviewAnimalMood(level, target, 24, false) === 160,
                     'Preview uses the current calculation when the day changes');
-                check(moodLine('current').with[0] === '160' && !moodLine('production'),
-                    'Read-only inspection returns the correct new-day report');
+                check(messages.length === 0, 'Hovering must not send debug lines');
                 check(data.ageLastSetMood === 22 && data.lastMood === 344,
                     'Hovering must not write any daily production state');
                 """, "Mood regression checks", 1, null);
@@ -113,12 +103,23 @@ public final class HusbandryMoodScriptTests {
                 var originalScannerRegistrations = 0, received = null, logOut = null;
                 var console = {info: function() {}};
                 var ItemEvents = {entityInteracted: function() { originalScannerRegistrations++; }};
+                var BlockEvents = {rightClicked: function() {}};
+                var vanillaPaint;
+                global.renderUiText = function(p, s, paint) { vanillaPaint = paint; };
+                global.getTranslatedEntityName = function(key) { return message({translate: key}); };
                 var NetworkEvents = { dataReceived: function(channel, callback) { received = callback; }};
                 var PlayerEvents = { loggedOut: function(callback) { logOut = callback; }};
                 """, "Scanner fixture declarations", 1, null);
         cx.evaluateString(scope, String.join("\n", withPreview), scanner, 1, null);
+        String base = "server_scripts:entities/animalBase.js";
+        String[] baseSource = Files.readAllLines(Path.of("minecraft/kubejs/server_scripts/entities/animalBase.js"))
+                .toArray(String[]::new);
+        String[] baseWithInspection = HusbandryMoodScript.apply(base, baseSource);
+        check(baseWithInspection != baseSource && HusbandryMoodScript.apply(base, baseWithInspection) == baseWithInspection,
+                "Hook Society's checkAnimal painter exactly once");
+        cx.evaluateString(scope, String.join("\n", baseWithInspection), base, 1, null);
         Object entities = cx.evaluateString(scope, """
-                check(originalScannerRegistrations === 1 && !!received, 'Register both actions');
+                check(originalScannerRegistrations === 2 && !!received, 'Register both actions');
                 function mob(id, x, isAnimal) {
                   return { getId: function() { return id; }, getUuid: function() { return 'uuid-' + id; },
                     x: x, y: 0, z: 0, type: 'minecraft:cow', isAnimal: isAnimal,
@@ -130,6 +131,9 @@ public final class HusbandryMoodScriptTests {
         var nativeAnimals = new java.util.ArrayList<>((java.util.List<?>) entities);
         dev.latvian.mods.rhino.ScriptableObject.putProperty(scope, "near", Context.javaToJS(cx, nativeAnimals, scope), cx);
         cx.evaluateString(scope, """
+                data.affection = 675;
+                var name = global.getTranslatedEntityName('minecraft:cow');
+                checkAnimal(null, level, null, data, name, 160, 6);
                 var sent = [];
                 level.dimension = 'minecraft:overworld';
                 level.getEntitiesWithin = function() { return near; };
@@ -149,15 +153,21 @@ public final class HusbandryMoodScriptTests {
                 received(request);
                 check(sent.length === 1 && sent[0].animals.length === 2 && sent[0].session === 7,
                     'Return only eligible nearby animals for this scanner session');
-                check(sent[0].animals[0].mood === 160 && sent[0].focus === 3 && sent[0].detail.length > 0,
-                    'Share the live mood and the right-click report for the aimed animal');
+                check(sent[0].animals[0].mood === 160 && sent[0].focus === 3,
+                    'Preserve the nearby mood icons and the focus entity');
+                var paint = sent[0].inspection;
+                check(paint.affection.text === '§c' + '❤'.repeat(6) + '§0' + '❤'.repeat(4),
+                    'The heart row uses Society affection, independent of the mood score');
+                check(JSON.stringify(paint) === JSON.stringify(vanillaPaint),
+                    'Hover uses precisely the same text, color, and layout as a right-click');
+                check(!sent[0].detail, 'No debug score or production comparison goes to the client');
                 check(data.ageLastSetMood === 22 && data.lastMood === 344,
                     'Sending a preview must keep the daily production cache intact');
                 received(request);
                 check(sent.length === 1, 'Rate-limit repeated requests in the same tick');
                 logOut({player: viewer});
                 """, "Animal mood packet checks", 1, null);
-        System.out.println("PASS: husbandry scanner reports current conditions and cached production mood");
+        System.out.println("PASS: husbandry hover uses Society's original affection display without changing the production cache");
     }
 
     private static void check(boolean ok, String message) {
