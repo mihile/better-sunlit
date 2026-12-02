@@ -47,14 +47,17 @@ public final class SlimeMoodVisuals {
     private SlimeMoodVisuals() {}
 
     public enum Mood {
-        HAPPY("\uE100"),
-        NEUTRAL("\uE101"),
-        SAD("\uE102"),
-        FURIOUS("\uE103");
+        HAPPY(0),
+        NEUTRAL(1),
+        SAD(2),
+        FURIOUS(3);
 
         final Component icon;
+        final int textureFrame;
 
-        Mood(String glyph) {
+        Mood(int textureFrame) {
+            this.textureFrame = textureFrame;
+            String glyph = String.valueOf((char) (0xE100 + textureFrame));
             this.icon = Component.m_237113_(glyph).m_130948_(Style.f_131099_.m_131140_(ChatFormatting.WHITE).m_131150_(MOOD_FONT));
         }
 
