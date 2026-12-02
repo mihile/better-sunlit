@@ -87,7 +87,8 @@ public final class AnimalCooldownRenderer {
     private enum ToolMode {
         MILK_PAIL,
         MAGIC_SHEARS,
-        GLASS_BOTTLE
+        GLASS_BOTTLE,
+        MOOD_SCANNER
     }
 
     private record MilkProduceInfo(ResourceLocation iconId, int cooldownDays) {}
@@ -158,6 +159,10 @@ public final class AnimalCooldownRenderer {
 
         ToolMode mode = detectToolMode(player);
         if (mode == null) return;
+        if (mode == ToolMode.MOOD_SCANNER) {
+            AnimalMoodOverlay.renderIcons(event, mc);
+            return;
+        }
 
         Camera camera = event.getCamera();
         Vec3 camPos = camera.m_90583_();
@@ -209,11 +214,6 @@ public final class AnimalCooldownRenderer {
             IconStrip strip = getOrBuildStrip(mc, iconItemId);
             if (strip == null) continue;
 
-            double ex = entity.f_19854_ + (entity.m_20185_() - entity.f_19854_) * partialTick;
-            double ey = entity.f_19855_ + (entity.m_20186_() - entity.f_19855_) * partialTick;
-            double ez = entity.f_19856_ + (entity.m_20189_() - entity.f_19856_) * partialTick;
-            double headOffset = entity.m_20206_() + (entity.m_8077_() ? 0.68D : 0.42D);
-
             RenderType renderType = RenderType.m_110473_(strip.textureLoc);
             if (usedRenderTypes == null) usedRenderTypes = new HashSet<>(4);
             usedRenderTypes.add(renderType);
@@ -222,17 +222,14 @@ public final class AnimalCooldownRenderer {
             float u1 = (stage + 1) / (float) FRAME_COUNT;
 
             poseStack.m_85836_();
-            poseStack.m_85837_(ex - camPos.f_82479_, ey + headOffset - camPos.f_82480_, ez - camPos.f_82481_);
-            poseStack.m_252781_(camera.m_253121_());
-            Matrix4f mat = poseStack.m_85850_().m_252922_();
-            Matrix3f norm = poseStack.m_85850_().m_252943_();
-            float s = ICON_HALF_SIZE;
-            emitQuad(buffers.m_6299_(renderType), mat, norm, -s, -s, s, s, u1, u0, 0xFFFFFF);
+            positionIcon(poseStack, camera, entity, partialTick);
+            var pose = poseStack.m_85850_();
+            drawIcon(buffers.m_6299_(renderType), pose, u0, u1);
             if (cooldownDays > 1) {
                 ensureWhiteTexture(mc);
                 RenderType dayType = RenderType.m_110473_(WHITE_TEXTURE);
                 usedRenderTypes.add(dayType);
-                drawMilkSteps(buffers.m_6299_(dayType), mat, norm, cooldownDays * 2, milkProgress,
+                drawMilkSteps(buffers.m_6299_(dayType), pose.m_252922_(), pose.m_252943_(), cooldownDays * 2, milkProgress,
                         stage == STAGE_BLOCKED);
             }
             poseStack.m_85849_();
@@ -243,6 +240,21 @@ public final class AnimalCooldownRenderer {
                 buffers.m_109912_(rt);
             }
         }
+    }
+
+    static void positionIcon(PoseStack pose, Camera camera, Entity entity, float partialTick) {
+        Vec3 camPos = camera.m_90583_();
+        double x = entity.f_19854_ + (entity.m_20185_() - entity.f_19854_) * partialTick;
+        double y = entity.f_19855_ + (entity.m_20186_() - entity.f_19855_) * partialTick;
+        double z = entity.f_19856_ + (entity.m_20189_() - entity.f_19856_) * partialTick;
+        double headOffset = entity.m_20206_() + (entity.m_8077_() ? 0.68D : 0.42D);
+        pose.m_85837_(x - camPos.f_82479_, y + headOffset - camPos.f_82480_, z - camPos.f_82481_);
+        pose.m_252781_(camera.m_253121_());
+    }
+
+    static void drawIcon(VertexConsumer vertices, PoseStack.Pose pose, float u0, float u1) {
+        float size = ICON_HALF_SIZE;
+        emitQuad(vertices, pose.m_252922_(), pose.m_252943_(), -size, -size, size, size, u1, u0, 0xFFFFFF);
     }
 
     private static void drawMilkSteps(VertexConsumer vertices, Matrix4f mat, Matrix3f norm,
@@ -291,6 +303,7 @@ public final class AnimalCooldownRenderer {
         if (AnimalStatusSync.MILK_PAIL_ID.equals(id)) return ToolMode.MILK_PAIL;
         if (AnimalStatusSync.MAGIC_SHEARS_ID.equals(id)) return ToolMode.MAGIC_SHEARS;
         if (AnimalStatusSync.GLASS_BOTTLE_ID.equals(id)) return ToolMode.GLASS_BOTTLE;
+        if (AnimalMoodOverlay.SCANNER.equals(id)) return ToolMode.MOOD_SCANNER;
         return null;
     }
 
