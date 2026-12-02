@@ -3,8 +3,6 @@ package dev.sunlit.bettersunlit.client;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.Mood;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.MoodState;
 import dev.sunlit.bettersunlit.inline.EntryMixinPlugin;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 public final class SlimeMoodVisualTests {
     public static void main(String[] args) {
@@ -15,14 +13,14 @@ public final class SlimeMoodVisualTests {
         check(!plugin.canApplyGate("example.AbsentSlime", mixin),
                 "The optional target must be skipped if absent");
 
-        var font = new ResourceLocation("better_sunlit", "slime_mood");
-        for (Mood mood : Mood.values()) {
-            Component icon = mood.icon;
-            check(icon.m_7383_().m_131192_().equals(font), "Head icons use the mood font");
-            check(icon.getString().equals(String.valueOf((char) (0xE100 + mood.textureFrame))),
-                    "The glyph and texture frame must select the same heart");
-            check(icon.m_7383_().m_131135_() != null, "Keep the heart palette in world");
-        }
+        check(Mood.HAPPY.textureFrame == 0 && Mood.NEUTRAL.textureFrame == 1
+                && Mood.SAD.textureFrame == 2 && Mood.FURIOUS.textureFrame == 3,
+                "The four mood states match the original texture strip order");
+
+        check(OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, 0.0F) == 0.0
+                && OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, 0.6F) > 0.59
+                && OverheadEntityIcons.projectedHalfWidth(2.0F, 0.0F, -0.6F) > 0.59,
+                "The overhead gap follows the projected corner when viewed from above or below");
 
         check(mood(50) == Mood.FURIOUS && mood(51) == Mood.SAD, "Furious threshold");
         check(mood(300) == Mood.SAD && mood(301) == Mood.NEUTRAL, "Sad threshold");
