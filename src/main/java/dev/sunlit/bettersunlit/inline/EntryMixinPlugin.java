@@ -340,10 +340,6 @@ public final class EntryMixinPlugin implements IMixinConfigPlugin {
                     "b73b49263e19863ce73438db0340da27027f19fee320e5a30ac2a5a2592ce2c8");
             case "AnimalMoodReplyMixin" ->
                 matchesLegacy(target,"9f4878e7349b9b03cb0aed24a477d0b583672df70a99916732b2e1b70f2df96e");
-            case "SplendidSlimeJadeMoodMixin" ->
-                matchesLegacy(target,"3a5bfbb1e8f7a9745aa06a9c5c0fe06a2b3166174ff38d4528fc19ecacba3a61")
-                && matchesLegacy("snownee.jade.api.ITooltip",
-                    "fb0a3aedd09fc772adf542b04a446b12e5a200be79b8156f991f001da631c39b");
             case "SplendidSlimeMoodMixin" ->
                 matchesLegacy(target,"2e1e4f62fda6f1d164e2c9c55c89441c537968416f224cd3ff4fe8e6dee66a09");
             case "ObeAmendmentsSignMixin" ->
