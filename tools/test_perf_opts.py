@@ -21,13 +21,13 @@ client_mixins = mixins_cfg.get('client', [])
 assert len(common_mixins) == 40 and "DewDropSprinklerMixin" not in common_mixins and "BarnWanderMixin" in common_mixins, common_mixins
 assert "HusbandryMoodScriptMixin" in common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 159 and {
+assert len(client_mixins) == 160 and {
     "ClientJadePondDataMixin",
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
     "PlatformRendererRegistryMixin", "ObeAmendmentsSignMixin", "SplendidSlimeMoodMixin",
-    "SplendidSlimeInspectorMixin", "SplendidSlimeJadeMoodMixin",
+    "SplendidSlimeInspectorMixin", "SplendidSlimeJadeMoodMixin", "AnimalMoodReplyMixin",
     "EmbersHusbandryToastMixin", "EmbersHusbandryOpacityMixin", "PainterHusbandryToastMixin",
 }.issubset(client_mixins), client_mixins
 
@@ -120,6 +120,9 @@ subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.husbandry.HusbandryMoodScriptTests'], cwd=str(INSTANCE), check=True)
+
+subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
+                'dev.sunlit.bettersunlit.client.AnimalMoodOverlayTests'], cwd=str(INSTANCE), check=True)
 
 # Initialize vanilla registries for the slime inspector's real block states without starting Forge.
 vanilla_mc = next(entry for entry in filtered_entries if Path(entry).name.startswith('client-1.20.1-')

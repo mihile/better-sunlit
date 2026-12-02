@@ -144,6 +144,7 @@
     "ObeAmendmentsSignMixin",
     "SplendidSlimeMoodMixin",
     "SplendidSlimeJadeMoodMixin",
+    "AnimalMoodReplyMixin",
     "SplendidSlimeInspectorMixin",
     "PerfModelBakeryPrewarmMixin",
     "PerfModelBakeEventHelperMixin",
