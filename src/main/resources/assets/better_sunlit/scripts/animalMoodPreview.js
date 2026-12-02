@@ -12,7 +12,7 @@
     if (typeof global.betterSunlitPreviewAnimalMood !== "function") return;
 
     var age = Number(player.age);
-    var uuid = String(player.getUUID());
+    var uuid = String(player.getUuid());
     var state = scans.get(uuid);
     if (state && age >= state.lastRequest && age - state.lastRequest < 4) return;
 
@@ -32,7 +32,7 @@
       if (!entity.isAlive() || !global.checkEntityTag(entity, "society:husbandry_animal")) continue;
       var dx = entity.x - player.x, dy = entity.y - player.y, dz = entity.z - player.z;
       var distance = dx * dx + dy * dy + dz * dz;
-      if (distance <= 144) nearby.push({ entity: entity, id: entity.getId(), uuid: String(entity.getUUID()), distance: distance });
+      if (distance <= 144) nearby.push({ entity: entity, id: entity.getId(), uuid: String(entity.getUuid()), distance: distance });
     }
     nearby.sort(function (a, b) {
       return Number(b.id === targetId) - Number(a.id === targetId) || a.distance - b.distance;
@@ -83,5 +83,5 @@
     player.sendData(replyChannel, { dimension: dimension, session: session, animals: animals, focus: targetId, detail: detail });
   });
 
-  PlayerEvents.loggedOut(function (event) { scans.delete(String(event.player.getUUID())); });
+  PlayerEvents.loggedOut(function (event) { scans.delete(String(event.player.getUuid())); });
 })();
