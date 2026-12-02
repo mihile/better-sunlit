@@ -1,6 +1,5 @@
 package dev.sunlit.bettersunlit.client;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import dev.latvian.mods.kubejs.bindings.TextWrapper;
 import dev.latvian.mods.kubejs.client.painter.Painter;
 import dev.latvian.mods.kubejs.net.SendDataFromClientMessage;
@@ -9,12 +8,11 @@ import dev.sunlit.fishvisuals.SunlitFishVisuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +38,9 @@ import java.util.UUID;
 public final class AnimalMoodOverlay {
     public static final String REPLY_CHANNEL = "better_sunlit:animal_mood";
     private static final String REQUEST_CHANNEL = "better_sunlit:animal_mood_request";
-    private static final ResourceLocation SCANNER = new ResourceLocation("society", "mood_scanner");
+    static final ResourceLocation SCANNER = new ResourceLocation("society", "mood_scanner");
+    private static final ResourceLocation MOOD_TEXTURE = new ResourceLocation("better_sunlit", "textures/font/slime_mood.png");
+    private static final int MOOD_FRAMES = 4;
     private static final int NO_TARGET = -1;
     private static final int REPLY_MAX_AGE = 60;
     private static final int MAX_ANIMALS = 48;
@@ -56,7 +56,6 @@ public final class AnimalMoodOverlay {
     private static int lastRequest;
     private static int lastTarget = NO_TARGET;
     private static Snapshot snapshot;
-    private static MultiBufferSource.BufferSource worldBuffers;
 
     private AnimalMoodOverlay() {}
 
@@ -151,38 +150,33 @@ public final class AnimalMoodOverlay {
                 0xFF000000 | Integer.parseInt(color.substring(1), 16)));
     }
 
-    @SubscribeEvent
-    public static void onRenderWorld(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
-        Minecraft mc = Minecraft.m_91087_();
+    static void renderIcons(RenderLevelStageEvent event, Minecraft mc) {
         Snapshot report = activeReport(mc);
         if (report == null || report.animals().isEmpty()) return;
 
         var camera = event.getCamera();
-        var cam = camera.m_90583_();
         var pose = event.getPoseStack();
-        float partial = event.getPartialTick();
+        float partialTick = event.getPartialTick();
+        var buffers = mc.m_91269_().m_110104_();
+        RenderType renderType = RenderType.m_110473_(MOOD_TEXTURE);
         boolean drew = false;
         for (var entry : report.animals().entrySet()) {
             Entity entity = currentLevel.m_6815_(entry.getKey());
             if (!visibleSample(entity, entry.getValue())) continue;
-            if (worldBuffers == null) worldBuffers = MultiBufferSource.m_109898_(new BufferBuilder(2048));
 
-            double x = Mth.m_14139_(partial, entity.f_19854_, entity.m_20185_());
-            double y = Mth.m_14139_(partial, entity.f_19855_, entity.m_20186_());
-            double z = Mth.m_14139_(partial, entity.f_19856_, entity.m_20189_());
-            double head = entity.m_20206_() + (entity.m_8077_() ? 0.65D : 0.25D);
+            int frame = moodFor(entry.getValue().mood()).textureFrame;
+            float u0 = frame / (float) MOOD_FRAMES;
+            float u1 = (frame + 1) / (float) MOOD_FRAMES;
             pose.m_85836_();
             try {
-                pose.m_85837_(x - cam.f_82479_, y + head - cam.f_82480_, z - cam.f_82481_);
-                SlimeMoodVisuals.drawText(mc.f_91062_, pose, camera, moodFor(entry.getValue().mood()).icon,
-                        0.22F, 0.043F, 0xFFFFFFFF, false, worldBuffers);
+                AnimalCooldownRenderer.positionIcon(pose, camera, entity, partialTick);
+                AnimalCooldownRenderer.drawIcon(buffers.m_6299_(renderType), pose.m_85850_(), u0, u1);
                 drew = true;
             } finally {
                 pose.m_85849_();
             }
         }
-        if (drew) worldBuffers.m_109911_();
+        if (drew) buffers.m_109912_(renderType);
     }
 
     @SubscribeEvent
