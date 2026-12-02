@@ -11,7 +11,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
@@ -48,12 +47,10 @@ import java.util.Set;
 public final class AnimalCooldownRenderer {
     private static final double MAX_RENDER_DIST = 16.0D;
     private static final double MAX_RENDER_DIST_SQ = MAX_RENDER_DIST * MAX_RENDER_DIST;
-    private static final float ICON_HALF_SIZE = 0.22f;
     private static final ResourceLocation WHITE_TEXTURE = new ResourceLocation(SunlitFishVisuals.ID, "dynamic/animal_icon/white");
     private static final int DAY_FILLED = 0x62E0BD;
     private static final int DAY_FILLED_BLOCKED = 0xB29D91;
     private static final int DAY_EMPTY = 0x45505D;
-    private static final int FULL_BRIGHT = 0x00F000F0;
 
     private static final int STAGE_GRAY = 0;
     private static final int STAGE_HALF = 2;
@@ -229,9 +226,9 @@ public final class AnimalCooldownRenderer {
             float u1 = (stage + 1) / (float) FRAME_COUNT;
 
             poseStack.m_85836_();
-            positionIcon(poseStack, camera, entity, partialTick);
+            OverheadEntityIcons.position(poseStack, camera, entity, partialTick, entity.m_20206_());
             var pose = poseStack.m_85850_();
-            drawIcon(buffers.m_6299_(renderType), pose, u0, u1);
+            OverheadEntityIcons.drawIcon(buffers.m_6299_(renderType), pose, u0, u1);
             if (cooldownDays > 1 && stage != STAGE_UNKNOWN) {
                 ensureWhiteTexture(mc);
                 RenderType dayType = RenderType.m_110473_(WHITE_TEXTURE);
@@ -249,21 +246,6 @@ public final class AnimalCooldownRenderer {
         }
     }
 
-    static void positionIcon(PoseStack pose, Camera camera, Entity entity, float partialTick) {
-        Vec3 camPos = camera.m_90583_();
-        double x = entity.f_19854_ + (entity.m_20185_() - entity.f_19854_) * partialTick;
-        double y = entity.f_19855_ + (entity.m_20186_() - entity.f_19855_) * partialTick;
-        double z = entity.f_19856_ + (entity.m_20189_() - entity.f_19856_) * partialTick;
-        double headOffset = entity.m_20206_() + (entity.m_8077_() ? 0.68D : 0.42D);
-        pose.m_85837_(x - camPos.f_82479_, y + headOffset - camPos.f_82480_, z - camPos.f_82481_);
-        pose.m_252781_(camera.m_253121_());
-    }
-
-    static void drawIcon(VertexConsumer vertices, PoseStack.Pose pose, float u0, float u1) {
-        float size = ICON_HALF_SIZE;
-        emitQuad(vertices, pose.m_252922_(), pose.m_252943_(), -size, -size, size, size, u1, u0, 0xFFFFFF);
-    }
-
     private static void drawMilkSteps(VertexConsumer vertices, Matrix4f mat, Matrix3f norm,
                                       int totalSteps, int progress, boolean blocked) {
         float span = 0.32f;
@@ -274,29 +256,9 @@ public final class AnimalCooldownRenderer {
         int filledSteps = progress * totalSteps / STAGE_READY;
         for (int step = 0; step < totalSteps; step++) {
             int color = step < filledSteps ? completeColor : DAY_EMPTY;
-            emitQuad(vertices, mat, norm, x, -0.28f, x + cell, -0.24f, 0.0f, 1.0f, color);
+            OverheadEntityIcons.emitQuad(vertices, mat, norm, x, -0.28f, x + cell, -0.24f, 0.0f, 1.0f, color);
             x += cell + gap;
         }
-    }
-
-    private static void emitQuad(VertexConsumer vertices, Matrix4f mat, Matrix3f norm,
-                                 float left, float bottom, float right, float top,
-                                 float uLeft, float uRight, int rgb) {
-        emitVertex(vertices, mat, norm, left, bottom, uLeft, 1.0f, rgb);
-        emitVertex(vertices, mat, norm, left, top, uLeft, 0.0f, rgb);
-        emitVertex(vertices, mat, norm, right, top, uRight, 0.0f, rgb);
-        emitVertex(vertices, mat, norm, right, bottom, uRight, 1.0f, rgb);
-    }
-
-    private static void emitVertex(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
-                                   float x, float y, float u, float v, int rgb) {
-        vc.m_252986_(mat, x, y, 0.0f)
-                .m_6122_((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255)
-                .m_7421_(u, v)
-                .m_86008_(OverlayTexture.f_118083_)
-                .m_85969_(FULL_BRIGHT)
-                .m_252939_(norm, 0.0f, 1.0f, 0.0f)
-                .m_5752_();
     }
 
     private static ToolMode detectToolMode(Player player) {

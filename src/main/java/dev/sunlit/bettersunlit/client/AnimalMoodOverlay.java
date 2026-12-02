@@ -39,8 +39,6 @@ public final class AnimalMoodOverlay {
     public static final String REPLY_CHANNEL = "better_sunlit:animal_mood";
     private static final String REQUEST_CHANNEL = "better_sunlit:animal_mood_request";
     static final ResourceLocation SCANNER = new ResourceLocation("society", "mood_scanner");
-    private static final ResourceLocation MOOD_TEXTURE = new ResourceLocation("better_sunlit", "textures/font/slime_mood.png");
-    private static final int MOOD_FRAMES = 4;
     private static final int NO_TARGET = -1;
     private static final int REPLY_MAX_AGE = 60;
     private static final int MAX_ANIMALS = 48;
@@ -158,19 +156,16 @@ public final class AnimalMoodOverlay {
         var pose = event.getPoseStack();
         float partialTick = event.getPartialTick();
         var buffers = mc.m_91269_().m_110104_();
-        RenderType renderType = RenderType.m_110473_(MOOD_TEXTURE);
+        RenderType renderType = OverheadEntityIcons.moodRenderType();
         boolean drew = false;
         for (var entry : report.animals().entrySet()) {
             Entity entity = currentLevel.m_6815_(entry.getKey());
             if (!visibleSample(entity, entry.getValue())) continue;
 
-            int frame = moodFor(entry.getValue().mood()).textureFrame;
-            float u0 = frame / (float) MOOD_FRAMES;
-            float u1 = (frame + 1) / (float) MOOD_FRAMES;
             pose.m_85836_();
             try {
-                AnimalCooldownRenderer.positionIcon(pose, camera, entity, partialTick);
-                AnimalCooldownRenderer.drawIcon(buffers.m_6299_(renderType), pose.m_85850_(), u0, u1);
+                OverheadEntityIcons.position(pose, camera, entity, partialTick, entity.m_20206_());
+                OverheadEntityIcons.drawMood(buffers.m_6299_(renderType), pose.m_85850_(), moodFor(entry.getValue().mood()).textureFrame);
                 drew = true;
             } finally {
                 pose.m_85849_();
