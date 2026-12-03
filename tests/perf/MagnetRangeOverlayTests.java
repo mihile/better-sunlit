@@ -1,5 +1,9 @@
 package dev.sunlit.bettersunlit.client;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
+import dev.sunlit.fishvisuals.client.FishPondVisuals;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -71,6 +75,55 @@ public final class MagnetRangeOverlayTests {
         check(!MagnetRangeOverlay.isOriginGuide(9, 10, 7.0D), "Non-origin grid lines must not be guides");
         check(!MagnetRangeOverlay.isOriginGuide(10, 10, 1.0D), "1-wide boxes must not highlight guides");
 
+        // Gentle pulsing / blinking animation curve
+        checkClose(MagnetRangeOverlay.pulseFactor(0.0D), 1.0F, 0.001F, "Pulse must start at peak brightness");
+        checkClose(MagnetRangeOverlay.pulseFactor(0.5D), 0.38F, 0.001F, "Pulse must dip gently at half period");
+        checkClose(MagnetRangeOverlay.pulseFactor(1.0D), 1.0F, 0.001F, "Pulse must return to peak at full period");
+
+        // Post-hover linger duration and smooth tail fade-out
+        checkClose(MagnetRangeOverlay.lingerFade(0.0D, 4.0F), 1.0F, 0.001F, "Linger must start at full opacity");
+        checkClose(MagnetRangeOverlay.lingerFade(3.0D, 4.0F), 1.0F, 0.001F, "Linger must stay full before fade window");
+        checkClose(MagnetRangeOverlay.lingerFade(3.7D, 4.0F), 0.5F, 0.01F, "Linger must fade smoothly near expiry");
+        checkClose(MagnetRangeOverlay.lingerFade(4.0D, 4.0F), 0.0F, 0.001F, "Linger must end cleanly at duration");
+        checkClose(MagnetRangeOverlay.lingerFade(0.1D, 0.0F), 0.0F, 0.001F, "Zero linger must expire immediately on look-away");
+
+        // Alpha scaling preserves RGB channels and clamps alpha
+        check(MagnetRangeOverlay.scaleAlpha(0x8052F2FF, 0.5F) == 0x4052F2FF, "scaleAlpha must halve alpha while preserving RGB");
+        check(MagnetRangeOverlay.scaleAlpha(0xF252F2FF, 0.0F) == 0x0052F2FF, "scaleAlpha(0) must clear alpha");
+
+        // Settings JSON parsing, clamping, and formatting
+        MagnetRangeOverlay.Settings defaults = MagnetRangeOverlay.parseSettings("");
+        check(defaults.enabled() == MagnetRangeOverlay.DEFAULT_ENABLED
+                && defaults.lingerSeconds() == MagnetRangeOverlay.DEFAULT_LINGER_SECONDS, "Blank config must use defaults");
+
+        MagnetRangeOverlay.Settings custom = MagnetRangeOverlay.parseSettings("{\"enabled\":false,\"lingerSeconds\":6.5}");
+        check(!custom.enabled() && custom.lingerSeconds() == 6.5F, "Valid JSON config must parse cleanly");
+
+        MagnetRangeOverlay.Settings clamped = MagnetRangeOverlay.parseSettings("{\"enabled\":true,\"lingerSeconds\":999}");
+        check(clamped.enabled() && clamped.lingerSeconds() == MagnetRangeOverlay.MAX_LINGER_SECONDS, "Excessive linger must clamp to max");
+
+        MagnetRangeOverlay.Settings negative = MagnetRangeOverlay.parseSettings("{\"lingerSeconds\":-5}");
+        check(negative.enabled() && negative.lingerSeconds() == 0.0F, "Negative linger must clamp to 0 and default enabled");
+
+        MagnetRangeOverlay.Settings broken = MagnetRangeOverlay.parseSettings("{not-json");
+        check(broken.enabled() == MagnetRangeOverlay.DEFAULT_ENABLED
+                && broken.lingerSeconds() == MagnetRangeOverlay.DEFAULT_LINGER_SECONDS, "Malformed JSON must fall back to defaults");
+
+        check("4".equals(MagnetRangeOverlay.formatSeconds(4.0F)), "Whole seconds should format without decimal");
+        check("2.5".equals(MagnetRangeOverlay.formatSeconds(2.54F)), "Fractional seconds should format to 0.1s");
+
+        // Client command tree registration (/bettersunlit magnet <on|off|toggle|seconds>)
+        CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+        FishPondVisuals.registerClientCommands(dispatcher);
+        CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("bettersunlit");
+        check(root != null, "/bettersunlit root node must exist");
+        CommandNode<CommandSourceStack> magnet = root.getChild("magnet");
+        check(magnet != null, "/bettersunlit magnet subcommand must exist");
+        check(magnet.getChild("on") != null, "/bettersunlit magnet on must exist");
+        check(magnet.getChild("off") != null, "/bettersunlit magnet off must exist");
+        check(magnet.getChild("toggle") != null, "/bettersunlit magnet toggle must exist");
+        check(magnet.getChild("seconds") != null, "/bettersunlit magnet <seconds> must exist");
+
         System.out.println("MagnetRangeOverlayTests: passed");
     }
 
@@ -79,6 +132,12 @@ public final class MagnetRangeOverlayTests {
         if (box.f_82288_ != minX || box.f_82289_ != minY || box.f_82290_ != minZ
                 || box.f_82291_ != maxX || box.f_82292_ != maxY || box.f_82293_ != maxZ) {
             throw new AssertionError(message + " (got " + box + ")");
+        }
+    }
+
+    private static void checkClose(float actual, float expected, float tolerance, String message) {
+        if (Math.abs(actual - expected) > tolerance) {
+            throw new AssertionError(message + " (expected " + expected + ", got " + actual + ")");
         }
     }
 

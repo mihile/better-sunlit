@@ -9,7 +9,7 @@
     },
     {
       "title": "자석·수집 블록 마우스 오버 범위 표시",
-      "detail": "Sophisticated Storage(상자·통·셜커 상자), 배치된 Sophisticated Backpacks, Botania 호퍼혹, Functional Storage 수집 업그레이드, Create 노즐, Quark 자석 블록에 조준하면 청크 경계선 스타일의 깔끔한 외곽 격자로 작동 범위를 표시해 내부 블록을 가리지 않고 범위를 확인할 수 있습니다."
+      "detail": "Sophisticated Storage(상자·통·셜커 상자), 배치된 Sophisticated Backpacks, Botania 호퍼혹, Functional Storage 수집 업그레이드, Create 노즐, Quark 자석 블록에 조준하면 은은하게 깜빡이는 청크 경계선 스타일의 외곽 격자로 작동 범위를 표시해 내부 블록을 가리지 않고 범위를 확인할 수 있습니다. 조준을 풀어도 잠시 유지되며 /bettersunlit magnet <on|off|toggle|초> 명령어로 켜기·끄기와 지속 시간을 조절할 수 있습니다."
     }
   ]
 }
