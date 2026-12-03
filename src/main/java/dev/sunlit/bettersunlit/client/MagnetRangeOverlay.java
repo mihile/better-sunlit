@@ -3,27 +3,39 @@ package dev.sunlit.bettersunlit.client;
 import com.buuz135.functionalstorage.FunctionalStorage;
 import com.buuz135.functionalstorage.block.tile.ItemControllableDrawerTile;
 import com.buuz135.functionalstorage.item.UpgradeItem;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.simibubi.create.content.kinetics.fan.NozzleBlockEntity;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.magnet.MagnetUpgradeItem;
 import net.p3pp3rf1y.sophisticatedstorage.block.ChestBlockEntity;
@@ -35,19 +47,36 @@ import org.violetmoon.quark.addons.oddities.block.MagnetBlock;
 import org.violetmoon.quark.addons.oddities.block.be.MagnetBlockEntity;
 import vazkii.botania.common.block.flower.functional.HopperhockBlockEntity;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
- * Renders chunk-border-style wireframe ranges when hovering placed magnet, collector,
- * and suction blocks so players can verify exact pickup boundaries without obscuring
- * blocks inside the volume.
+ * Renders gently pulsing chunk-border-style wireframe ranges when hovering placed magnet,
+ * collector, and suction blocks, lingering briefly after look-away so players can inspect
+ * pickup boundaries without obscuring blocks inside the volume.
  */
 @Mod.EventBusSubscriber(modid = SunlitFishVisuals.ID, value = Dist.CLIENT)
 public final class MagnetRangeOverlay {
+    public static final boolean DEFAULT_ENABLED = true;
+    public static final float DEFAULT_LINGER_SECONDS = 4.0F;
+    public static final float MIN_LINGER_SECONDS = 0.0F;
+    public static final float MAX_LINGER_SECONDS = 30.0F;
+
     private static final double EPS = 0.05D;
     private static final double EDGE_MARGIN = 0.002D;
+    private static final double PULSE_PERIOD_SECONDS = 1.0D;
+    private static final float PULSE_MIN = 0.38F;
+    private static final double MAX_FADE_OUT_SECONDS = 0.6D;
+    private static final int MAX_ACTIVE_OVERLAYS = 8;
 
     // Bright outer frame, medium origin-axis guide, soft boundary face grid (0% filled quads).
     private static final int PULL_FRAME = 0xF252F2FF;
@@ -58,6 +87,14 @@ public final class MagnetRangeOverlay {
     private static final int PUSH_GUIDE = 0x99FFB48A;
     private static final int PUSH_GRID = 0x56E87250;
 
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Map<BlockPos, ActiveEntry> ACTIVE = new LinkedHashMap<>();
+
+    private static volatile boolean settingsLoaded;
+    private static volatile boolean enabled = DEFAULT_ENABLED;
+    private static volatile float lingerSeconds = DEFAULT_LINGER_SECONDS;
+    private static ClientLevel currentLevel;
+
     private static Boolean hasSophisticatedCore;
     private static Boolean hasSophisticatedStorage;
     private static Boolean hasSophisticatedBackpacks;
@@ -67,6 +104,8 @@ public final class MagnetRangeOverlay {
     private static Boolean hasQuark;
 
     private MagnetRangeOverlay() {}
+
+    public record Settings(boolean enabled, float lingerSeconds) {}
 
     enum Style {
         PULL(PULL_FRAME, PULL_GUIDE, PULL_GRID),
@@ -85,34 +124,303 @@ public final class MagnetRangeOverlay {
 
     record RangeBox(AABB bounds, BlockPos origin, Style style) {}
 
+    private static final class ActiveEntry {
+        BlockPos sourcePos;
+        List<RangeBox> boxes;
+        final long startedNanos;
+        long lastSeenNanos;
+
+        ActiveEntry(BlockPos sourcePos, List<RangeBox> boxes, long nowNanos) {
+            this.sourcePos = sourcePos;
+            this.boxes = boxes;
+            this.startedNanos = nowNanos;
+            this.lastSeenNanos = nowNanos;
+        }
+    }
+
+    public static boolean isEnabled() {
+        ensureSettingsLoaded();
+        return enabled;
+    }
+
+    public static float getLingerSeconds() {
+        ensureSettingsLoaded();
+        return lingerSeconds;
+    }
+
+    static void applySettings(boolean nextEnabled, float nextLingerSeconds) {
+        enabled = nextEnabled;
+        lingerSeconds = clampLingerSeconds(nextLingerSeconds);
+        settingsLoaded = true;
+        if (!enabled) {
+            ACTIVE.clear();
+        }
+    }
+
+    static float clampLingerSeconds(float value) {
+        if (!Float.isFinite(value)) return DEFAULT_LINGER_SECONDS;
+        float clamped = Math.max(MIN_LINGER_SECONDS, Math.min(MAX_LINGER_SECONDS, value));
+        return Math.round(clamped * 10.0F) / 10.0F;
+    }
+
+    static String formatSeconds(float seconds) {
+        float rounded = clampLingerSeconds(seconds);
+        int whole = Math.round(rounded);
+        if (Math.abs(rounded - whole) < 0.01F) {
+            return Integer.toString(whole);
+        }
+        return String.format(Locale.ROOT, "%.1f", rounded);
+    }
+
+    static Settings parseSettings(String text) {
+        if (text == null || text.isBlank()) {
+            return new Settings(DEFAULT_ENABLED, DEFAULT_LINGER_SECONDS);
+        }
+        try {
+            JsonObject json = GSON.fromJson(text, JsonObject.class);
+            if (json == null) {
+                return new Settings(DEFAULT_ENABLED, DEFAULT_LINGER_SECONDS);
+            }
+            boolean parsedEnabled = json.has("enabled") && json.get("enabled").isJsonPrimitive()
+                    ? json.get("enabled").getAsBoolean()
+                    : DEFAULT_ENABLED;
+            float parsedLinger = json.has("lingerSeconds") && json.get("lingerSeconds").isJsonPrimitive()
+                    ? clampLingerSeconds(json.get("lingerSeconds").getAsFloat())
+                    : DEFAULT_LINGER_SECONDS;
+            return new Settings(parsedEnabled, parsedLinger);
+        } catch (Exception ex) {
+            return new Settings(DEFAULT_ENABLED, DEFAULT_LINGER_SECONDS);
+        }
+    }
+
+    private static Path settingsFile() {
+        return FMLPaths.CONFIGDIR.get().resolve("sunlit-magnet-range.json");
+    }
+
+    private static void ensureSettingsLoaded() {
+        if (settingsLoaded) return;
+        settingsLoaded = true;
+        try {
+            Path file = settingsFile();
+            if (!Files.exists(file)) return;
+            Settings loaded = parseSettings(Files.readString(file));
+            enabled = loaded.enabled();
+            lingerSeconds = loaded.lingerSeconds();
+        } catch (Exception ex) {
+            SunlitFishVisuals.LOG.warn("Cannot load magnet range settings; using defaults", ex);
+        }
+    }
+
+    private static void saveSettings(boolean nextEnabled, float nextLingerSeconds) throws IOException {
+        float clamped = clampLingerSeconds(nextLingerSeconds);
+        JsonObject json = new JsonObject();
+        json.addProperty("enabled", nextEnabled);
+        json.addProperty("lingerSeconds", clamped);
+        Path file = settingsFile();
+        Files.createDirectories(file.getParent());
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.writeString(temp, GSON.toJson(json) + "\n");
+        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static Component summaryComponent(boolean stateEnabled, float stateLinger) {
+        return Component.m_264642_(
+                "better_sunlit.magnet.summary",
+                "Magnet range: %s (linger %ss)",
+                stateEnabled ? "ON" : "OFF",
+                formatSeconds(stateLinger));
+    }
+
+    private static int applyCommandSettings(CommandSourceStack source, boolean nextEnabled, float nextLingerSeconds) {
+        float clamped = clampLingerSeconds(nextLingerSeconds);
+        try {
+            saveSettings(nextEnabled, clamped);
+            applySettings(nextEnabled, clamped);
+        } catch (IOException ex) {
+            source.m_81352_(Component.m_264642_(
+                    "better_sunlit.magnet.save_failed",
+                    "Failed to save magnet range settings. Keeping previous settings."));
+            return 0;
+        }
+        source.m_288197_(() -> Component.m_264642_(
+                "better_sunlit.magnet.saved",
+                "Saved: %s (applied immediately)",
+                summaryComponent(nextEnabled, clamped)), false);
+        return 1;
+    }
+
+    public static LiteralArgumentBuilder<CommandSourceStack> commandNode() {
+        return Commands.m_82127_("magnet")
+                .executes(ctx -> {
+                    boolean curEnabled = isEnabled();
+                    float curLinger = getLingerSeconds();
+                    ctx.getSource().m_288197_(() -> Component.m_264642_(
+                            "better_sunlit.magnet.usage",
+                            "%s | /bettersunlit magnet <on|off|toggle|sec>",
+                            summaryComponent(curEnabled, curLinger)), false);
+                    return 1;
+                })
+                .then(Commands.m_82127_("on")
+                        .executes(ctx -> applyCommandSettings(ctx.getSource(), true, getLingerSeconds())))
+                .then(Commands.m_82127_("off")
+                        .executes(ctx -> applyCommandSettings(ctx.getSource(), false, getLingerSeconds())))
+                .then(Commands.m_82127_("toggle")
+                        .executes(ctx -> applyCommandSettings(ctx.getSource(), !isEnabled(), getLingerSeconds())))
+                .then(Commands.m_82129_("seconds", FloatArgumentType.floatArg(MIN_LINGER_SECONDS, MAX_LINGER_SECONDS))
+                        .suggests((ctx, builder) -> {
+                            builder.suggest("0");
+                            builder.suggest("2");
+                            builder.suggest("4");
+                            builder.suggest("6");
+                            builder.suggest("10");
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> applyCommandSettings(
+                                ctx.getSource(), isEnabled(), FloatArgumentType.getFloat(ctx, "seconds"))));
+    }
+
     @SubscribeEvent
-    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        syncLevel(null);
+    }
+
+    private static void syncLevel(ClientLevel level) {
+        if (currentLevel == level) return;
+        ACTIVE.clear();
+        currentLevel = level;
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.m_91087_();
         ClientLevel level = mc.f_91073_;
+        syncLevel(level);
         if (level == null || mc.f_91066_.f_92063_) return;
+        if (!isEnabled()) {
+            ACTIVE.clear();
+            return;
+        }
 
-        BlockPos pos = event.getTarget().m_82425_();
-        BlockEntity be = level.m_7702_(pos);
-        if (be == null) return;
+        long nowNanos = System.nanoTime();
+        BlockPos hoveredKey = null;
+        HitResult hitResult = mc.f_91077_;
+        if (hitResult instanceof BlockHitResult hit && hit.m_6662_() == HitResult.Type.BLOCK) {
+            BlockPos pos = hit.m_82425_();
+            BlockEntity be = level.m_7702_(pos);
+            if (be != null) {
+                List<RangeBox> boxes = collectRanges(level, pos, level.m_8055_(pos), be);
+                if (!boxes.isEmpty()) {
+                    BlockPos key = canonicalKey(pos, boxes);
+                    hoveredKey = key;
+                    ActiveEntry existing = ACTIVE.get(key);
+                    if (existing != null) {
+                        existing.sourcePos = pos.m_7949_();
+                        existing.boxes = boxes;
+                        existing.lastSeenNanos = nowNanos;
+                    } else {
+                        trimToCapacity(MAX_ACTIVE_OVERLAYS - 1);
+                        ACTIVE.put(key, new ActiveEntry(pos.m_7949_(), boxes, nowNanos));
+                    }
+                }
+            }
+        }
 
-        List<RangeBox> boxes = collectRanges(level, pos, level.m_8055_(pos), be);
-        if (boxes.isEmpty()) return;
+        if (ACTIVE.isEmpty()) return;
 
+        float linger = getLingerSeconds();
         PoseStack pose = event.getPoseStack();
         Vec3 cam = event.getCamera().m_90583_();
-        VertexConsumer lines = event.getMultiBufferSource().m_6299_(RenderType.m_110504_());
+        var buffers = mc.m_91269_().m_110104_();
+        RenderType lineType = RenderType.m_110504_();
+        VertexConsumer lines = null;
+        boolean drew = false;
 
         pose.m_85836_();
         try {
             PoseStack.Pose last = pose.m_85850_();
             Matrix4f mat = last.m_252922_();
             Matrix3f norm = last.m_252943_();
-            for (RangeBox box : boxes) {
-                renderChunkBorderBox(lines, mat, norm, cam, box);
+            Iterator<Map.Entry<BlockPos, ActiveEntry>> it = ACTIVE.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<BlockPos, ActiveEntry> mapEntry = it.next();
+                BlockPos key = mapEntry.getKey();
+                ActiveEntry entry = mapEntry.getValue();
+                boolean isHovered = key.equals(hoveredKey);
+                float fade;
+                if (isHovered) {
+                    fade = 1.0F;
+                } else {
+                    if (!level.m_46749_(entry.sourcePos) || level.m_7702_(entry.sourcePos) == null) {
+                        it.remove();
+                        continue;
+                    }
+                    double elapsedSec = (nowNanos - entry.lastSeenNanos) * 1.0e-9D;
+                    fade = lingerFade(elapsedSec, linger);
+                    if (fade <= 0.0F) {
+                        it.remove();
+                        continue;
+                    }
+                }
+                double ageSec = (nowNanos - entry.startedNanos) * 1.0e-9D;
+                float alphaScale = pulseFactor(ageSec) * fade;
+                if (alphaScale <= 0.01F) continue;
+                if (lines == null) {
+                    lines = buffers.m_6299_(lineType);
+                }
+                for (RangeBox box : entry.boxes) {
+                    renderChunkBorderBox(lines, mat, norm, cam, box, alphaScale);
+                    drew = true;
+                }
             }
         } finally {
             pose.m_85849_();
         }
+        if (drew) {
+            buffers.m_109912_(lineType);
+        }
+    }
+
+    private static BlockPos canonicalKey(BlockPos hoveredPos, List<RangeBox> boxes) {
+        if (boxes.size() == 1 && boxes.get(0).origin() != null) {
+            return boxes.get(0).origin().m_7949_();
+        }
+        return hoveredPos.m_7949_();
+    }
+
+    private static void trimToCapacity(int maxSize) {
+        while (ACTIVE.size() > maxSize) {
+            BlockPos oldestKey = null;
+            long oldestSeen = Long.MAX_VALUE;
+            for (var entry : ACTIVE.entrySet()) {
+                if (entry.getValue().lastSeenNanos < oldestSeen) {
+                    oldestSeen = entry.getValue().lastSeenNanos;
+                    oldestKey = entry.getKey();
+                }
+            }
+            if (oldestKey == null) break;
+            ACTIVE.remove(oldestKey);
+        }
+    }
+
+    static float pulseFactor(double ageSeconds) {
+        double phase = Math.max(0.0D, ageSeconds) * (Math.PI * 2.0D / PULSE_PERIOD_SECONDS);
+        double wave = 0.5D + 0.5D * Math.cos(phase);
+        return (float) (PULSE_MIN + (1.0D - PULSE_MIN) * wave);
+    }
+
+    static float lingerFade(double elapsedSeconds, float lingerDurationSeconds) {
+        if (lingerDurationSeconds <= 0.0F || elapsedSeconds >= lingerDurationSeconds) return 0.0F;
+        if (elapsedSeconds <= 0.0D) return 1.0F;
+        double fadeWindow = Math.min(MAX_FADE_OUT_SECONDS, lingerDurationSeconds * 0.4D);
+        double remaining = lingerDurationSeconds - elapsedSeconds;
+        return remaining < fadeWindow ? (float) (remaining / fadeWindow) : 1.0F;
+    }
+
+    static int scaleAlpha(int argb, float factor) {
+        int baseAlpha = (argb >>> 24) & 255;
+        int scaled = Math.max(0, Math.min(255, Math.round(baseAlpha * factor)));
+        return (scaled << 24) | (argb & 0x00FFFFFF);
     }
 
     private static List<RangeBox> collectRanges(Level level, BlockPos pos, BlockState state, BlockEntity be) {
@@ -223,7 +531,8 @@ public final class MagnetRangeOverlay {
         return originCoord != null && span > 2.05D && (coord == originCoord || coord == originCoord + 1);
     }
 
-    private static void renderChunkBorderBox(VertexConsumer lines, Matrix4f mat, Matrix3f norm, Vec3 cam, RangeBox range) {
+    private static void renderChunkBorderBox(VertexConsumer lines, Matrix4f mat, Matrix3f norm, Vec3 cam,
+                                             RangeBox range, float alphaScale) {
         AABB b = range.bounds();
         double minX = b.f_82288_ - cam.f_82479_ + EDGE_MARGIN;
         double minY = b.f_82289_ - cam.f_82480_ + EDGE_MARGIN;
@@ -233,7 +542,9 @@ public final class MagnetRangeOverlay {
         double maxZ = b.f_82293_ - cam.f_82481_ - EDGE_MARGIN;
 
         Style style = range.style();
-        int frame = style.frameColor;
+        int frame = scaleAlpha(style.frameColor, alphaScale);
+        int guide = scaleAlpha(style.guideColor, alphaScale);
+        int grid = scaleAlpha(style.gridColor, alphaScale);
 
         // 12 outer edges (bright anchor frame).
         emitX(lines, mat, norm, minX, maxX, minY, minZ, frame);
@@ -264,7 +575,7 @@ public final class MagnetRangeOverlay {
 
         // Lines at constant X along the +/-Y and +/-Z boundary faces.
         for (int gx : gridCoordinates(b.f_82288_, b.f_82291_, step, ox)) {
-            int color = isOriginGuide(gx, ox, spanX) ? style.guideColor : style.gridColor;
+            int color = isOriginGuide(gx, ox, spanX) ? guide : grid;
             double x = gx - cam.f_82479_;
             emitY(lines, mat, norm, x, minY, maxY, minZ, color);
             emitY(lines, mat, norm, x, minY, maxY, maxZ, color);
@@ -274,7 +585,7 @@ public final class MagnetRangeOverlay {
 
         // Lines at constant Y along the +/-X and +/-Z boundary faces.
         for (int gy : gridCoordinates(b.f_82289_, b.f_82292_, step, oy)) {
-            int color = isOriginGuide(gy, oy, spanY) ? style.guideColor : style.gridColor;
+            int color = isOriginGuide(gy, oy, spanY) ? guide : grid;
             double y = gy - cam.f_82480_;
             emitX(lines, mat, norm, minX, maxX, y, minZ, color);
             emitX(lines, mat, norm, minX, maxX, y, maxZ, color);
@@ -284,7 +595,7 @@ public final class MagnetRangeOverlay {
 
         // Lines at constant Z along the +/-X and +/-Y boundary faces.
         for (int gz : gridCoordinates(b.f_82290_, b.f_82293_, step, oz)) {
-            int color = isOriginGuide(gz, oz, spanZ) ? style.guideColor : style.gridColor;
+            int color = isOriginGuide(gz, oz, spanZ) ? guide : grid;
             double z = gz - cam.f_82481_;
             emitX(lines, mat, norm, minX, maxX, minY, z, color);
             emitX(lines, mat, norm, minX, maxX, maxY, z, color);
@@ -312,6 +623,7 @@ public final class MagnetRangeOverlay {
                                     float x1, float y1, float z1, float x2, float y2, float z2,
                                     float nx, float ny, float nz, int argb) {
         int a = (argb >>> 24) & 255;
+        if (a <= 1) return;
         int r = (argb >>> 16) & 255;
         int g = (argb >>> 8) & 255;
         int b = argb & 255;
