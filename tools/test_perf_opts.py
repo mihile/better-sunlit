@@ -18,11 +18,10 @@ assert SERVER_JAR.is_file(), f'Missing {SERVER_JAR}; build the server first'
 mixins_cfg = json.loads((ROOT / 'src/main/resources/better_sunlit_entry.mixins.json').read_text(encoding='utf8'))
 common_mixins = mixins_cfg.get('mixins', [])
 client_mixins = mixins_cfg.get('client', [])
-assert len(common_mixins) == 40 and "DewDropSprinklerMixin" not in common_mixins and "BarnWanderMixin" in common_mixins, common_mixins
+assert len(common_mixins) == 41 and {"DewDropSprinklerMixin", "BarnWanderMixin"}.issubset(common_mixins), common_mixins
 assert "HusbandryMoodScriptMixin" in common_mixins
 assert {"PerfQuarkSharedChatMixin", "PerfJourneyMapResetMixin", "PerfQuickPackMixin", "PerfObjTokenizerMixin", "PerfCodepointMapMixin"}.issubset(client_mixins)
-assert len(client_mixins) == 160 and {
-    "ClientJadePondDataMixin",
+assert len(client_mixins) == 159 and {
     "EmiItemLookupMixin", "EmiCraftingSpecAccessor", "EmiSpecRecipeFillerMixin",
     "PerfBlockModelShaperMixin", "LegacySpriteContentsTransparencyMixin",
     "PerfMysticalOakTreeLoreMixin", "RottenCreaturesModelCompatMixin", "SnowPigModelCompatMixin",
@@ -117,6 +116,9 @@ subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp, 'dev.sunlit.fishvisuals.Re
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.client.SlimeMoodVisualTests'], cwd=str(INSTANCE), check=True)
+
+subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
+                'dev.sunlit.bettersunlit.client.MagnetRangeOverlayTests'], cwd=str(INSTANCE), check=True)
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.husbandry.HusbandryMoodScriptTests'], cwd=str(INSTANCE), check=True)
