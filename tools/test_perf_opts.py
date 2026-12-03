@@ -118,6 +118,9 @@ subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.client.SlimeMoodVisualTests'], cwd=str(INSTANCE), check=True)
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
+                'dev.sunlit.bettersunlit.client.MagnetRangeOverlayTests'], cwd=str(INSTANCE), check=True)
+
+subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
                 'dev.sunlit.bettersunlit.husbandry.HusbandryMoodScriptTests'], cwd=str(INSTANCE), check=True)
 
 subprocess.run([str(JDK / 'java.exe'), '-cp', run_cp,
