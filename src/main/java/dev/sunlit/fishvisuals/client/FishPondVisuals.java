@@ -287,10 +287,11 @@ public final class FishPondVisuals {
                 .executes(ctx -> {
                     ctx.getSource().m_288197_(() -> Component.m_264642_(
                             "better_sunlit.command.usage",
-                            "Better Sunlit | %s | /bettersunlit fishpond <adaptive [scale]|swim|off> | /bettersunlit optimize <on|off|toggle> | /bettersunlit realfishing <on|off|sec...>",
+                            "Better Sunlit | %s | /bettersunlit fishpond <adaptive [scale]|swim|off> | /bettersunlit magnet <on|off|toggle|sec> | /bettersunlit optimize <on|off|toggle> | /bettersunlit realfishing <on|off|sec...>",
                             summaryComponent(mode, adaptiveScale)), false);
                     return 1;
                 })
+                .then(dev.sunlit.bettersunlit.client.MagnetRangeOverlay.commandNode())
                 .then(Commands.m_82127_("optimize")
                         .executes(ctx -> {
                             ctx.getSource().m_288197_(() -> Component.m_264642_(
