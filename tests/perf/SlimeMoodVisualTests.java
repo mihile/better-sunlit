@@ -5,7 +5,8 @@ import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.MoodState;
 import dev.sunlit.bettersunlit.inline.EntryMixinPlugin;
 
 public final class SlimeMoodVisualTests {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws ReflectiveOperationException {
+        checkReloadedSlime();
         var plugin = new EntryMixinPlugin();
         String mixin = "dev.sunlit.fishvisuals.mixin.SplendidSlimeMoodMixin";
         check(plugin.canApplyGate("io.github.chakyl.splendidslimes.entity.SplendidSlime", mixin),
@@ -66,6 +67,26 @@ public final class SlimeMoodVisualTests {
         check(renderSeeded.pulseDirection(20) == 1,
                 "Tick-driven pulse detection must still trigger after render-time mood sync");
         System.out.println("SlimeMoodVisualTests: passed");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void checkReloadedSlime() throws ReflectiveOperationException {
+        // Minecraft entities compare equal by network ID, even across client tracking lifetimes.
+        record EntityKey(int networkId) {}
+        var previous = new EntityKey(17);
+        var reloaded = new EntityKey(17);
+        var field = SlimeMoodVisuals.class.getDeclaredField("MOODS");
+        field.setAccessible(true);
+        var cache = (java.util.Map<Object, MoodState>) field.get(null);
+        try {
+            var oldState = cache.computeIfAbsent(previous, ignored -> new MoodState());
+            var currentState = cache.computeIfAbsent(reloaded, ignored -> new MoodState());
+            check(oldState != currentState && cache.keySet().stream().anyMatch(key -> key == reloaded),
+                    "The renderer must track the newly loaded slime with a reused network ID");
+        } finally {
+            cache.remove(previous);
+            cache.remove(reloaded);
+        }
     }
 
     private static Mood mood(int happiness) {
