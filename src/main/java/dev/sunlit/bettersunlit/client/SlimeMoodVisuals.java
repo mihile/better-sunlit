@@ -1,5 +1,6 @@
 package dev.sunlit.bettersunlit.client;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.sunlit.fishvisuals.SunlitFishVisuals;
@@ -22,7 +23,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = SunlitFishVisuals.ID, value = Dist.CLIENT)
 public final class SlimeMoodVisuals {
@@ -37,7 +37,9 @@ public final class SlimeMoodVisuals {
     private static final int NEGATIVE_COLOR = 0xFFA28D;
     private static final Component PLUS = Component.m_237113_("+");
     private static final Component MINUS = Component.m_237113_("−");
-    private static final Map<LivingEntity, MoodState> MOODS = new WeakHashMap<>();
+    // Entity equality uses the network ID, which can be reused after the client reloads a slime.
+    // Weak keys in MapMaker compare the actual instances and let unloaded entities go.
+    private static final Map<LivingEntity, MoodState> MOODS = new MapMaker().weakKeys().makeMap();
     private static ClientLevel currentLevel;
     private static MultiBufferSource.BufferSource buffers;
 
