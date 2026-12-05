@@ -21,7 +21,7 @@ ROLES = {
 }
 
 
-def release_notes(data):
+def release_notes(data, feed_sides=None):
     lines = [
         '## 어느 파일을 받으면 되나요?',
         '',
@@ -34,6 +34,11 @@ def release_notes(data):
         '일반 클라이언트와 서버는 새 버전의 통합 릴리스에서 각각 해당 파일을 내려받습니다.',
         '',
     ]
+    if feed_sides is not None and 'server' not in feed_sides:
+        lines.extend([
+            '> 이번 릴리스에는 전용 서버 변경 사항이 없어 기존 서버의 자동 업데이트 피드는 유지됩니다.',
+            '',
+        ])
     if not data.get('editionOverview'):
         lines.extend(['## 변경 사항', ''])
         for entry in data['changes']:
@@ -74,15 +79,26 @@ def verify_standalone(jar, data):
                 '클라이언트 전용 JAR의 빌드 번호 또는 업데이트 설정이 일치하지 않습니다.')
 
 
-def prepare_bundle(folder, source_refs, commit, release_file, data):
+def verify_channel_jar_meta(jar, side, data):
+    check_release_jar(jar)
+    with zipfile.ZipFile(jar) as bundle:
+        metadata = dict(line.split('=', 1) for line in bundle.read(BUILD_META).decode('utf8').splitlines() if '=' in line)
+        require(metadata.get('channel') == side and metadata.get('track') == 'main'
+                and metadata.get('build') == str(data['build']) and metadata.get('label') == data['label'],
+                f'{side} JAR의 빌드 번호 또는 채널 설정이 일치하지 않습니다.')
+
+
+def prepare_bundle(folder, source_refs, commit, release_file, data, feed_sides=SIDES):
     folder.mkdir(parents=True, exist_ok=True)
     for side in SIDES:
         shutil.copyfile(ROOT/'build'/side/FILENAME, folder/ASSETS[side])
         sign_channel(folder, side, data)
     build_standalone(commit, release_file, data, folder/ASSETS['client-only'])
-    (folder/'notes.md').write_text(release_notes(data) + f'\n<!-- client-only: {commit} -->\n', encoding='utf8')
+    active_feeds = list(feed_sides)
+    (folder/'notes.md').write_text(release_notes(data, active_feeds) + f'\n<!-- client-only: {commit} -->\n', encoding='utf8')
     plan = {'sources': source_refs, 'client-only': commit, 'build': data['build'],
             'notesSha256': sha256(release_file),
+            'feedSides': active_feeds,
             'hashes': {name: sha256(folder/name) for name in ASSETS.values()}}
     staged = folder/'plan.tmp'
     staged.write_text(json.dumps(plan, indent=2), encoding='utf8')
@@ -106,7 +122,10 @@ def verify_downloads(folder, tag, target, data, feeds, hashes=None):
         patterns = [argument for name in ASSETS.values() for argument in ('--pattern', name)]
         run(['gh', 'release', 'download', tag, '--repo', REPO, '--dir', download, *patterns])
         for side in SIDES:
-            verify_channel(folder, side, download/ASSETS[side], feeds[side])
+            if side in feeds:
+                verify_channel(folder, side, download/ASSETS[side], feeds[side])
+            else:
+                verify_channel_jar_meta(download/ASSETS[side], side, data)
         verify_standalone(download/ASSETS['client-only'], data)
         if hashes is not None:
             require({name: sha256(download/name) for name in ASSETS.values()} == hashes,
@@ -125,11 +144,20 @@ def verify_latest():
         feeds[side] = path
         metadata[side] = release_feed_metadata(side, feed.decode('utf8'))
         verify_public_feed(side, feed, folder/f'{side}-raw.properties')
-    client, server = metadata['client'], metadata['server']
-    tag = client['tag']
-    require(tag == server['tag'] == f"build-{client['label']}" and client['build'] == server['build'],
-            '양쪽 업데이트 피드가 같은 통합 릴리스를 가리키지 않습니다.')
-    verify_downloads(folder, tag, None, {'build': int(client['build']), 'label': client['label']}, feeds)
+    latest = max(metadata.values(), key=lambda item: int(item['build']))
+    tag = latest['tag']
+    require(tag == f"build-{latest['label']}",
+            '최신 업데이트 피드가 통합 릴리스 태그 형식을 가리키지 않습니다.')
+    latest_feeds = {side: feeds[side] for side in SIDES if metadata[side]['tag'] == tag}
+    verify_downloads(folder, tag, None, {'build': int(latest['build']), 'label': latest['label']}, latest_feeds)
+    for side in SIDES:
+        if metadata[side]['tag'] != tag:
+            side_tag = metadata[side]['tag']
+            with tempfile.TemporaryDirectory(dir=folder, prefix=f'public-{side}-') as temporary:
+                download = Path(temporary)
+                run(['gh', 'release', 'download', side_tag, '--repo', REPO, '--dir', download, '--pattern', ASSETS[side]])
+                verify_channel(folder, side, download/ASSETS[side], feeds[side])
     require(output(['gh', 'api', f'repos/{REPO}/releases/latest', '--jq', '.tag_name']) == tag,
             '통합 릴리스에 GitHub Latest 표시가 없습니다.')
-    print(f'공개 JAR 세 개와 양쪽 서명 피드 검사 완료: https://github.com/{REPO}/releases/tag/{tag}', flush=True)
+    summary = ', '.join(f"{side}={metadata[side]['label']}" for side in SIDES)
+    print(f'공개 JAR 세 개와 양쪽 서명 피드 검사 완료 ({summary}): https://github.com/{REPO}/releases/tag/{tag}', flush=True)

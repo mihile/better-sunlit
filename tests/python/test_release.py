@@ -99,19 +99,92 @@ class ReleaseGitTests(unittest.TestCase):
         self.assertEqual(self.git('ls-remote', 'origin'), refs)
 
     def test_client_only_sources_do_not_trigger_server(self):
+        self.write('src/main/resources/better_sunlit_entry.mixins.json', json.dumps({
+            'mixins': ['CommonMixin'], 'client': ['ExistingClientMixin'],
+        }))
+        self.write('src/main/resources/assets/better_sunlit/inline/rules.json', json.dumps({
+            'rules': [{'id': 'r1'}],
+            'sites': [{'class': 'a/ServerClass', 'serverPresent': True, 'clientOnly': False}],
+        }))
+        self.commit('initial mixins and inline rules')
         self.publish_snapshot('client', '2026.11.14.1')
         self.git('checkout', 'server')
+        self.git('merge', '--no-edit', '-X', 'ours', 'client')
         self.publish_snapshot('server', '2026.11.14.1')
         self.git('checkout', 'client')
+
         self.write('src/main/java/dev/sunlit/client/Presentation.java', 'class Presentation {}\n')
-        self.commit('Client presentation change')
+        self.write('src/main/java/dev/sunlit/fishvisuals/mixin/NewClientOnlyMixin.java', 'class NewClientOnlyMixin {}\n')
+        self.write('src/main/resources/better_sunlit_entry.mixins.json', json.dumps({
+            'mixins': ['CommonMixin'], 'client': ['ExistingClientMixin', 'NewClientOnlyMixin'],
+        }))
+        self.write('src/main/resources/assets/better_sunlit/lang/ko_kr.json', '{"k":"v"}\n')
+        self.write('src/main/resources/assets/better_sunlit/lang/en_us.json', '{"k":"v"}\n')
+        self.write('src/main/resources/assets/better_sunlit/textures/font/icon.png', 'png\n')
+        self.write('src/main/resources/assets/better_sunlit/scripts/fishingJei.js', '// jei\n')
+        self.write('src/main/resources/assets/better_sunlit/inline/rules.json', json.dumps({
+            'rules': [{'id': 'r1'}],
+            'sites': [
+                {'class': 'a/ServerClass', 'serverPresent': True, 'clientOnly': False},
+                {'class': 'a/ClientScreen', 'serverPresent': False, 'clientOnly': True},
+            ],
+        }))
+        self.commit('Client-only presentation, mixin, lang, texture, and JEI script changes')
 
         self.assertTrue(release.needs_release('client'))
+        self.assertFalse(release.needs_release('server'))
+
+        self.write('src/main/resources/assets/better_sunlit/scripts/animalMoodPreview.js', '// server script\n')
+        self.commit('Server script change')
+        self.assertTrue(release.needs_release('server'))
+
+        self.git('reset', '--hard', 'HEAD~1')
         self.assertFalse(release.needs_release('server'))
 
         self.write('boot-agent/src/Agent.java', 'class Agent {}\n')
         self.commit('Shared boot agent change')
         self.assertTrue(release.needs_release('server'))
+
+    def test_client_only_release_advances_only_client_feed_and_reverify_stays_noop(self):
+        self.publish_snapshot('client', '2026.11.14.1')
+        self.git('checkout', 'server')
+        self.publish_snapshot('server', '2026.11.14.1')
+        self.git('checkout', 'client')
+        self.git('branch', 'client-only')
+        self.git('push', 'origin', 'client-only')
+
+        self.write('src/main/java/dev/sunlit/client/MagnetRangeOverlay.java', 'class MagnetRangeOverlay {}\n')
+        self.write('releases/20261115.1.json', json.dumps({
+            'build': 2026111501, 'label': '2026.11.15.1', 'title': 'Client UI',
+            'changes': [{'title': 'Magnet overlay', 'detail': 'Added range overlay'}],
+        }))
+        self.commit('Client-only feature')
+
+        with mock.patch.object(release, 'korea_today', return_value=date(2026, 11, 15)), \
+             mock.patch.object(release, 'known_remote_builds', return_value={'client': 2026111401, 'server': 2026111401}), \
+             mock.patch.object(release, 'releases', return_value=[]), \
+             mock.patch.object(release, 'prepare_or_resume', return_value=mock.sentinel.plan) as prepare, \
+             mock.patch.object(release, 'publish_bundle') as publish_fn:
+            release.release('both', prepare_only=True)
+        self.assertEqual(prepare.call_args.kwargs['feed_sides'], ['client'])
+        publish_fn.assert_not_called()
+
+        # Simulate the client-only release being published while server stays at 2026.11.14.1.
+        self.git('tag', 'build-2026.11.15.1')
+        client_payload = 'channel=client\r\nlabel=2026.11.15.1\r\ntag=build-2026.11.15.1\r\nbuild=2026111501\r\n'
+        self.write('feed/update.properties',
+                   'payload=' + base64.b64encode(client_payload.encode()).decode() + '\nsignature=test\n')
+        self.commit('Publish client feed 2026.11.15.1')
+        self.git('push', 'origin', 'client', 'refs/tags/build-2026.11.15.1')
+
+        with mock.patch.object(release, 'korea_today', return_value=date(2026, 11, 15)), \
+             mock.patch.object(release, 'known_remote_builds', return_value={'client': 2026111501, 'server': 2026111401}), \
+             mock.patch.object(release, 'releases', return_value=[{'tag_name': 'build-2026.11.15.1', 'draft': False}]), \
+             mock.patch.object(release, 'verify_latest') as verify, \
+             mock.patch.object(release, 'prepare_or_resume') as prepare:
+            release.release('both')
+        verify.assert_called_once_with()
+        prepare.assert_not_called()
 
     def test_merge_preserves_both_changes_and_each_channel(self):
         self.write('src/main/resources/client-added.mcmeta', 'client feature\n')
