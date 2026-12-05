@@ -21,6 +21,20 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTANCE = ROOT.parents[1]
 SIDES = ('client', 'server')
 CHANNEL_FILES = ('feed/update.properties', 'release-channel.properties')
+MIXIN_CONFIG_FILES = (
+    'src/main/resources/sunlit_fish_visuals.mixins.json',
+    'src/main/resources/better_sunlit_entry.mixins.json',
+)
+INLINE_RULES_FILE = 'src/main/resources/assets/better_sunlit/inline/rules.json'
+SERVER_EXCLUDED_RESOURCE_PREFIXES = (
+    'src/main/resources/assets/better_sunlit/textures/',
+    'src/main/resources/assets/better_sunlit/compat/',
+    'src/main/resources/assets/better_sunlit/mysticaloaktree/',
+)
+SERVER_EXCLUDED_RESOURCES = {
+    'src/main/resources/assets/better_sunlit/scripts/fishingJei.js',
+    'src/main/resources/assets/better_sunlit/scripts/plantJei.js',
+}
 REPOSITORY = 'mihile/better-sunlit'
 KOREA_TIME = timezone(timedelta(hours=9))
 
@@ -112,6 +126,67 @@ def known_remote_builds():
     return builds
 
 
+def _git_show_optional(ref, path):
+    result = subprocess.run(['git', 'show', f'{ref}:{path}'], cwd=ROOT, capture_output=True, text=True, encoding='utf8')
+    return result.stdout if result.returncode == 0 else None
+
+
+def _client_only_mixins_at(ref):
+    names = {'DebugToastTraceMixin.java'}
+    for config_path in MIXIN_CONFIG_FILES:
+        text = _git_show_optional(ref, config_path)
+        if not text:
+            continue
+        try:
+            config = json.loads(text)
+        except ValueError:
+            continue
+        names.update(f'{name}.java' for name in config.get('client', []))
+    return names
+
+
+def _server_mixin_view(text):
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(data, dict):
+        data = dict(data)
+        data.pop('client', None)
+    return data
+
+
+def _server_inline_rules_view(text):
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(data, dict):
+        data = dict(data)
+        data['sites'] = [s for s in data.get('sites', []) if s.get('serverPresent') and not s.get('clientOnly')]
+    return data
+
+
+def _path_affects_server(path, base_ref, target_ref, client_only_mixins):
+    if path.startswith('src/main/java/'):
+        if '/client/' in path or Path(path).name in client_only_mixins:
+            return False
+        return True
+    if path.startswith(SERVER_EXCLUDED_RESOURCE_PREFIXES) or path in SERVER_EXCLUDED_RESOURCES:
+        return False
+    if path.startswith('src/main/resources/assets/') and '/lang/' in path and path.endswith('.json'):
+        return False
+    if path in MIXIN_CONFIG_FILES:
+        return _server_mixin_view(_git_show_optional(base_ref, path)) != _server_mixin_view(_git_show_optional(target_ref, path))
+    if path == INLINE_RULES_FILE:
+        return _server_inline_rules_view(_git_show_optional(base_ref, path)) != _server_inline_rules_view(_git_show_optional(target_ref, path))
+    return True
+
+
 def needs_release(side):
     remote = f'origin/{side}'
     feed = 'feed/update.properties'
@@ -123,13 +198,14 @@ def needs_release(side):
     ref = f'refs/tags/{tag}'
     run(['git', 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', f'{ref}:{ref}'])
     paths = ['src/main', 'build.py', 'boot-agent/src', 'tools/build_boot.py', f'keys/{side}-public.der']
-    if side != 'client':
-        paths.append(':(exclude,glob)src/main/java/**/client/**')
-    if git('diff', '--name-only', f'{ref}^{{commit}}', 'HEAD', '--', *paths):
+    base_ref = f'{ref}^{{commit}}'
+    changed = [line for line in git('diff', '--name-only', base_ref, 'HEAD', '--', *paths).splitlines() if line]
+    if not changed:
+        return False
+    if side == 'client':
         return True
-
-
-    return False
+    client_only_mixins = _client_only_mixins_at(base_ref) | _client_only_mixins_at('HEAD')
+    return any(_path_affects_server(path, base_ref, 'HEAD', client_only_mixins) for path in changed)
 
 
 def save_work():
@@ -358,12 +434,13 @@ def local_build(side, force=False):
     print(f'로컬 클라이언트 모드 적용 완료: {target_jar}', flush=True)
 
 
-def prepare_or_resume(folder, sources, standalone, changes, data, existing):
+def prepare_or_resume(folder, sources, standalone, changes, data, existing, feed_sides=SIDES):
     plan_file = folder/'plan.json'
     if plan_file.is_file():
         plan = json.loads(plan_file.read_text(encoding='utf8'))
         same_input = (plan['client-only'] == standalone and plan['build'] == data['build']
-                      and plan['notesSha256'] == sha256(changes))
+                      and plan['notesSha256'] == sha256(changes)
+                      and list(plan.get('feedSides', SIDES)) == list(feed_sides))
         same_sources = all(not git('diff', '--name-only', plan['sources'][side], sources[side],
                                    '--', '.', ':(exclude)feed/update.properties') for side in SIDES)
         if same_input and same_sources:
@@ -374,11 +451,11 @@ def prepare_or_resume(folder, sources, standalone, changes, data, existing):
     build_both(data)
     step('전체 검사', run, [sys.executable, '-X', 'utf8', 'tools/test.py'])
     verify_artifacts(data)
-    return step('서명 및 클라이언트 전용 빌드', prepare_bundle, folder, sources, standalone, changes, data)
+    return step('서명 및 클라이언트 전용 빌드', prepare_bundle, folder, sources, standalone, changes, data, feed_sides)
 
 
 def publish_bundle(initial, folder, tag, plan, data, existing):
-    refs = [f'{side}:refs/heads/{side}' for side in SIDES]
+    feed_sides = list(plan.get('feedSides', SIDES))
     for side in SIDES:
         check_git_tree(ROOT, side, f'origin/{side}')
     feeds = {side: folder/f'{side}.properties' for side in SIDES}
@@ -398,8 +475,11 @@ def publish_bundle(initial, folder, tag, plan, data, existing):
             '통합 릴리스가 공개 Latest로 표시되지 않습니다.')
 
     # No live updater points at the new files until all three pass verification.
+    skipped = [side for side in SIDES if side not in feed_sides]
+    if skipped:
+        print('변경 사항이 없어 기존 업데이트 피드를 유지하는 채널: ' + ', '.join(skipped), flush=True)
     try:
-        for side in SIDES:
+        for side in feed_sides:
             run(['git', 'checkout', side])
             feed = ROOT/'feed/update.properties'
             if not feed.is_file() or feed.read_bytes() != feeds[side].read_bytes():
@@ -410,7 +490,7 @@ def publish_bundle(initial, folder, tag, plan, data, existing):
     finally:
         if git('branch', '--show-current') != initial:
             run(['git', 'checkout', initial])
-    run(['git', 'push', '--atomic', 'origin', *refs])
+    run(['git', 'push', '--atomic', 'origin', *(f'{side}:refs/heads/{side}' for side in feed_sides)])
     step('공개 릴리스와 두 업데이트 피드 재검증', verify_latest)
 
 
@@ -433,15 +513,22 @@ def release(requested, prepare_only=False):
     tag = f"build-{data['label']}"
     existing = next((item for item in releases() if item['tag_name'] == tag), None)
     folder = ROOT/'build/unified'/tag
-    if existing and not existing['draft'] and all(
-            release_feed_metadata(side, git('show', f'origin/{side}:feed/update.properties'))['tag'] == tag
-            for side in SIDES):
-        if any(needs_release(side) for side in SIDES):
+    feed_tags = {}
+    pending_sides = []
+    for side in SIDES:
+        if used[side] > 0 and git('ls-tree', '--name-only', f'origin/{side}', '--', 'feed/update.properties'):
+            feed_tags[side] = release_feed_metadata(side, git('show', f'origin/{side}:feed/update.properties'))['tag']
+            if needs_release(side):
+                pending_sides.append(side)
+        else:
+            pending_sides.append(side)
+    if existing and not existing['draft'] and any(feed_tags.get(side) == tag for side in SIDES):
+        if pending_sides:
             raise RuntimeError('배포한 소스 이후 변경 사항을 tools/add_release_change.py로 기록하세요.')
         step('이미 게시된 통합 릴리스 재검증', verify_latest)
         return
     if existing is None:
-        if data['build'] <= max(used.values()) and not any(needs_release(side) for side in SIDES):
+        if data['build'] <= max(used.values()) and not pending_sides:
             print('배포할 새 변경 내역이 없습니다.', flush=True)
             return
         changes, data = choose_release(SIDES, used, release_day)
@@ -456,12 +543,13 @@ def release(requested, prepare_only=False):
             run(['git', 'checkout', initial])
     assert_shared_equal('client', 'server')
 
+    feed_sides = pending_sides or ['client']
     standalone = git('ls-remote', '--exit-code', '--heads', 'origin', 'refs/heads/client-only').split()[0]
     require(bool(re.fullmatch(r'[a-f0-9]{40}', standalone)), 'client-only 원격 브랜치를 확인하세요.')
     run(['git', 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', standalone])
     sources = {side: git('rev-parse', side) for side in SIDES}
-    print(f"통합 릴리스: {data['label']} (build {data['build']})", flush=True)
-    plan = prepare_or_resume(folder, sources, standalone, changes, data, existing)
+    print(f"통합 릴리스: {data['label']} (build {data['build']}, 피드 갱신: {', '.join(feed_sides)})", flush=True)
+    plan = prepare_or_resume(folder, sources, standalone, changes, data, existing, feed_sides=feed_sides)
     if prepare_only:
         print(f'세 가지 JAR 게시 전 준비 및 서명 검증 완료: {folder}', flush=True)
         return

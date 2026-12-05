@@ -97,3 +97,27 @@ class PublishFlowTests(unittest.TestCase):
             self.execute(fail_at=1, existing={'draft': False})
         self.assert_feeds('old')
         self.assertEqual(self.events, ['redownload'])
+
+    def test_client_only_feed_sides_keeps_server_feed_untouched(self):
+        self.plan['feedSides'] = ['client']
+        def assert_client_only_feeds():
+            self.assertEqual(self.git('--git-dir', self.remote, 'show', 'client:feed/update.properties'), 'new client')
+            self.assertEqual(self.git('--git-dir', self.remote, 'show', 'server:feed/update.properties'), 'old server')
+        original = release.run
+
+        def run(command, **kwargs):
+            if command[:3] == ['gh', 'release', 'create']:
+                self.events.append('draft')
+                self.assertEqual({Path(path).name for path in command[-3:]}, set(release.ASSETS.values()))
+            elif command[:3] == ['gh', 'release', 'edit']:
+                self.events.append('latest')
+            else:
+                return original(command, **kwargs)
+
+        with mock.patch.object(release, 'ROOT', self.root), mock.patch.object(release, 'run', side_effect=run), \
+             mock.patch.object(release, 'out', return_value=self.tag), \
+             mock.patch.object(release, 'check_git_tree'), mock.patch.object(release, 'verify_downloads'), \
+             mock.patch.object(release, 'verify_latest', side_effect=assert_client_only_feeds):
+            release.publish_bundle('client', self.folder, self.tag, self.plan, self.data, None)
+        assert_client_only_feeds()
+        self.assertEqual(self.events, ['draft', 'latest'])
