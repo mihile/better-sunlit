@@ -1,5 +1,6 @@
 package dev.sunlit.bettersunlit.perf;
 
+import com.google.common.collect.MapMaker;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenCustomHashMap;
 import net.minecraft.resources.ResourceLocation;
@@ -8,15 +9,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import java.util.WeakHashMap;
 
 /**
  * Helpers for pre-sizing {@code IdMapper} backing structures before bulk registry baking.
  */
 public final class IdMapperPerf {
     public static final ResourceLocation BLOCKSTATE_TO_ID = new ResourceLocation("minecraft", "blockstatetoid");
+    // Map.equals()/hashCode() depend on mutable map contents, so track map instances by identity.
     private static final Set<Object2IntMap<?>> PRESIZED_MAPS =
-            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+            Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
 
     private IdMapperPerf() {
     }

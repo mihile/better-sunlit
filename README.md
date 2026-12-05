@@ -86,6 +86,7 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 | `/bettersunlit fishpond adaptive [배율]` | 클라이언트 | 물고기 연못 수중 표시를 개체 수/크기 자동 축소 모드로 설정 *(배율 `0.3`~`1.2`, 기본 `0.7`)* |
 | `/bettersunlit fishpond swim` / `off` | 클라이언트 | 물고기 연못 수중 표시를 원본 크기 유영(`swim`) 또는 끄기(`off`)로 전환 |
 | `/bettersunlit optimize <on\|off\|toggle>` | 클라이언트 | 접속 초반 청크 로딩 억제(업로드 페이싱·틱 제한) 즉시 켜기/끄기 *(기본값: `ON`)* |
+| `/bettersunlit magnet <on\|off\|toggle\|초>` | 클라이언트 | 자석·수집 블록 마우스 오버 범위 표시 켜기/끄기 및 조준 해제 후 지속 시간 설정 *(기본값: `ON`, `4`초)* |
 | `/bettersunlit update` | 전용 서버 (OP/콘솔) | 최신 서버 JAR 다운로드·서명 검증 후 안전 종료 및 자동 교체·재시작 |
 
 ---
@@ -93,7 +94,7 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 ## 탑재된 기능 상세
 
 <details>
-<summary><b>특수 UI 및 게임플레이 연출</b> — 리얼피싱, 물고기 연못, 해골 광산 엘리베이터, 가축·슬라임 기분/행복도, 가축 아이콘, 새벽 스프링클러, 호스 도르래 물 흡입, 전용 메뉴</summary>
+<summary><b>특수 UI 및 게임플레이 연출</b> — 리얼피싱, 물고기 연못, 해골 광산 엘리베이터, 가축·슬라임 기분/행복도, 자석 범위 표시, 가축 아이콘, 새벽 스프링클러, 호스 도르래 물 흡입, 전용 메뉴</summary>
 
 ### 리얼피싱 (RealFishing)
 ![리얼피싱 시연](docs/showcase/03_real_fishing.gif)
@@ -148,6 +149,11 @@ Better Sunlit에는 클라이언트와 전용 서버 모두의 초기 부팅·�
 
 - Create 호스 도르래가 물을 빨아들일 때 노즐 끝으로 마인크래프트 기본 기포와 작은 물방울이 가볍게 모여 빨려 들어가는 연출을 추가했습니다.
 - 유리 너머와 셰이더 물속에서도 자연스럽게 보이며, 실제로 물을 흡입할 때만 작동하고 출수구를 채울 때는 나타나지 않습니다.
+
+### 자석·수집 블록 범위 표시
+- **Sophisticated Storage**(상자·이중 상자·통·셜커 상자), 배치된 **Sophisticated Backpacks**, **Botania** 호퍼혹, **Functional Storage** 수집 업그레이드, **Create** 노즐, **Quark** 자석 블록에 마우스를 올리면 청크 경계선 스타일의 외곽 격자로 작동 범위를 표시합니다.
+- 면 채우기 없이 은은하게 깜빡이는 선으로만 그려 내부 블록을 가리지 않으며, 조준을 풀어도 잠시 유지되어 인접한 보관함끼리 범위를 비교하기 쉽습니다.
+- `/bettersunlit magnet <on|off|toggle|초>`로 켜기·끄기와 지속 시간(`0`~`30`초, 기본 `ON` / `4`초)을 조절할 수 있습니다.
 
 ### Better Sunlit 전용 화면 (메인 메뉴)
 ![Better Sunlit 메인 메뉴 화면](docs/showcase/01_better_sunlit_menu.gif)

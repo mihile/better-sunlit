@@ -3,10 +3,18 @@ package dev.sunlit.bettersunlit.client;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.Mood;
 import dev.sunlit.bettersunlit.client.SlimeMoodVisuals.MoodState;
 import dev.sunlit.bettersunlit.inline.EntryMixinPlugin;
+import dev.sunlit.bettersunlit.perf.IdMapperPerf;
+import it.unimi.dsi.fastutil.Hash;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenCustomHashMap;
+
+import java.util.ArrayList;
 
 public final class SlimeMoodVisualTests {
     public static void main(String[] args) throws ReflectiveOperationException {
         checkReloadedSlime();
+        checkSlimeHatModelIdentity();
+        checkIdMapperPresizeIdentity();
         var plugin = new EntryMixinPlugin();
         String mixin = "dev.sunlit.fishvisuals.mixin.SplendidSlimeMoodMixin";
         check(plugin.canApplyGate("io.github.chakyl.splendidslimes.entity.SplendidSlime", mixin),
@@ -87,6 +95,52 @@ public final class SlimeMoodVisualTests {
             cache.remove(previous);
             cache.remove(reloaded);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void checkSlimeHatModelIdentity() throws ReflectiveOperationException {
+        record ModelKey(String id) {}
+        var first = new ModelKey("hat");
+        var second = new ModelKey("hat");
+        var field = SlimeModelTop.class.getDeclaredField("HAT_TOPS");
+        field.setAccessible(true);
+        var cache = (java.util.Map<Object, Float>) field.get(null);
+        try {
+            cache.put(first, 0.5F);
+            cache.put(second, 0.9F);
+            check(Float.valueOf(0.5F).equals(cache.get(first)) && Float.valueOf(0.9F).equals(cache.get(second)),
+                    "SlimeModelTop.HAT_TOPS must distinguish equal-value BakedModel instances by identity");
+        } finally {
+            cache.remove(first);
+            cache.remove(second);
+        }
+    }
+
+    private static void checkIdMapperPresizeIdentity() {
+        Hash.Strategy<Object> strategy = new Hash.Strategy<>() {
+            @Override
+            public int hashCode(Object o) {
+                return System.identityHashCode(o);
+            }
+
+            @Override
+            public boolean equals(Object a, Object b) {
+                return a == b;
+            }
+        };
+        Object2IntMap<Object> firstRaw = new Object2IntOpenCustomHashMap<>(strategy);
+        Object2IntMap<Object> secondRaw = new Object2IntOpenCustomHashMap<>(strategy);
+        Object2IntMap<Object> firstSized = IdMapperPerf.presizeMap(firstRaw, new ArrayList<>(), 1024);
+        check(firstSized != firstRaw, "First empty IdMapper map must be presized");
+
+        // Second distinct empty map equals firstSized by Map.equals(), yet must still be presized.
+        Object2IntMap<Object> secondSized = IdMapperPerf.presizeMap(secondRaw, new ArrayList<>(), 1024);
+        check(secondSized != secondRaw, "Second distinct empty IdMapper map must not collide with the first");
+
+        // Mutating contents changes Map.hashCode(), yet identity tracking must recognize it as already presized.
+        firstSized.put(new Object(), 1);
+        check(IdMapperPerf.presizeMap(firstSized, new ArrayList<>(), 1024) == firstSized,
+                "Already-presized IdMapper map must remain tracked by identity after entries are added");
     }
 
     private static Mood mood(int happiness) {
