@@ -1,5 +1,6 @@
 package dev.sunlit.bettersunlit.client;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.chakyl.splendidslimes.entity.SlimeEntityBase;
 import net.minecraft.client.Minecraft;
@@ -11,10 +12,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 
 final class SlimeModelTop {
-    private static final Map<BakedModel, Float> HAT_TOPS = new WeakHashMap<>();
+    // Compare BakedModel instances by identity so modded wrapper models with custom equals() never collide.
+    private static final Map<BakedModel, Float> HAT_TOPS = new MapMaker().weakKeys().makeMap();
     private static final Direction[] FACES = Direction.values();
 
     private SlimeModelTop() {}
