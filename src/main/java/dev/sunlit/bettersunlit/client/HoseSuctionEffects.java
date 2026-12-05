@@ -74,7 +74,7 @@ public final class HoseSuctionEffects {
         Flow flow = FLOWS.get(hoseKey);
         if (flow != null && flow.hose == hose) {
             flow.lastDrain = now;
-        } else if (FLOWS.size() < MAX_FLOWS) {
+        } else if (flow != null || FLOWS.size() < MAX_FLOWS) {
             FLOWS.put(hoseKey, new Flow(hose, now));
         }
     }
